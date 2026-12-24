@@ -244,7 +244,7 @@ export function AdminBotanicalDbSection({
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="font-mono text-[11px] tabular-nums text-[#4c534f] dark:text-[#c2c8c3]">
-                    +{run.imported} added · {run.skippedDuplicate} dup · {run.rejectedUnaccepted} rejected
+                    +{run.imported} added · {run.skippedDuplicate} dup · {run.rejectedUnaccepted} unaccepted skipped
                   </span>
                   {run.status === 'failed' && (
                     <button

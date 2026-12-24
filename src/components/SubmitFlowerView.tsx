@@ -7,6 +7,7 @@ import {
   FLOWER_TYPES,
   FlowerSubmission,
   REGIONS,
+  SubmissionStatus,
 } from '../types/flower';
 import { createSubmissionRecord, uploadSubmissionModel3D, uploadSubmissionPhoto } from '../lib/firebase';
 import {
@@ -21,7 +22,31 @@ interface SubmitFlowerViewProps {
   onOpenAuth: () => void;
   onSubmissionCreated: (submission: FlowerSubmission) => void;
   mySubmissions: FlowerSubmission[];
+  onNavigateProfile?: () => void;
 }
+
+const STATUS_BADGE_MAP: Record<SubmissionStatus, { label: string; className: string }> = {
+  pending: {
+    label: 'Pending review',
+    className:
+      'border border-[#d8bd7c] dark:border-[#6e5b2e] bg-[#fbf7ec] dark:bg-[#231f13] text-[#5c4412] dark:text-[#ead294]',
+  },
+  needs_correction: {
+    label: 'Needs correction',
+    className:
+      'border border-[#d49d6a] dark:border-[#734a26] bg-[#fcf3ea] dark:bg-[#261b12] text-[#703c10] dark:text-[#f0c092]',
+  },
+  approved: {
+    label: 'Approved',
+    className:
+      'border border-[#9bc0b0] dark:border-[#3d6b57] bg-[#eff6f2] dark:bg-[#16251f] text-[#183d30] dark:text-[#b6dfd0]',
+  },
+  rejected: {
+    label: 'Rejected',
+    className:
+      'border border-[#c98882] dark:border-[#6e332e] bg-[#fbf1f0] dark:bg-[#2a1716] text-[#7a241e] dark:text-[#f0bab5]',
+  },
+};
 
 const INITIAL_DRAFT: SubmissionDraftInput = {
   commonName: '',
@@ -77,6 +102,7 @@ export function SubmitFlowerView({
   onOpenAuth,
   onSubmissionCreated,
   mySubmissions,
+  onNavigateProfile,
 }: SubmitFlowerViewProps) {
   const [draft, setDraft] = useState<SubmissionDraftInput>(INITIAL_DRAFT);
   const [file, setFile] = useState<File | null>(null);
@@ -664,37 +690,73 @@ export function SubmitFlowerView({
             </p>
           ) : (
             <div className="divide-y divide-[#e4dfd6] dark:divide-[#28302b] border-y border-[#e4dfd6] dark:border-[#28302b]">
-              {mySubmissions.map((item) => (
-                <div
-                  key={item.id}
-                  className="py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3.5">
-                    {item.imageUrl && (
-                      <img
-                        src={item.imageUrl}
-                        alt={item.commonName}
-                        referrerPolicy="no-referrer"
-                        className="w-14 h-14 object-cover border border-[#e4dfd6] dark:border-[#28302b] shrink-0 bg-[#f2efe9] dark:bg-[#19201c]"
-                      />
-                    )}
-                    <div>
-                      <div className="font-serif text-base font-medium text-[#1a1d1b] dark:text-[#f1efe9]">
-                        {item.commonName}{' '}
-                        <span className="italic font-normal text-[#68706b] dark:text-[#939d97]">
-                          ({item.scientificName})
-                        </span>
+              {mySubmissions.map((item) => {
+                const badge = STATUS_BADGE_MAP[item.status] || STATUS_BADGE_MAP.pending;
+                const needsAction = item.status === 'rejected' || item.status === 'needs_correction';
+                return (
+                  <div key={item.id} className="py-4 space-y-2.5">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                      <div className="flex items-center gap-3.5">
+                        {item.imageUrl && (
+                          <img
+                            src={item.imageUrl}
+                            alt={item.commonName}
+                            referrerPolicy="no-referrer"
+                            className="w-14 h-14 object-cover border border-[#e4dfd6] dark:border-[#28302b] shrink-0 bg-[#f2efe9] dark:bg-[#19201c]"
+                          />
+                        )}
+                        <div>
+                          <div className="font-serif text-base font-medium text-[#1a1d1b] dark:text-[#f1efe9]">
+                            {item.commonName}{' '}
+                            <span className="italic font-normal text-[#68706b] dark:text-[#939d97]">
+                              ({item.scientificName})
+                            </span>
+                          </div>
+                          <div className="text-xs text-[#68706b] dark:text-[#939d97]">
+                            {item.locationName} · {item.country}
+                          </div>
+                        </div>
                       </div>
-                      <div className="text-xs text-[#68706b] dark:text-[#939d97]">
-                        {item.locationName} · {item.country}
-                      </div>
+                      <span
+                        className={`self-start sm:self-center text-[10px] font-mono uppercase tracking-wider px-2 py-1 ${badge.className}`}
+                      >
+                        {badge.label}
+                      </span>
                     </div>
+                    {item.reviewNotes && (
+                      <div
+                        className={`text-xs p-2.5 border ${
+                          item.status === 'rejected'
+                            ? 'border-[#c98882] dark:border-[#6e332e] bg-[#fbf1f0] dark:bg-[#2a1716] text-[#7a241e] dark:text-[#f0bab5]'
+                            : item.status === 'needs_correction'
+                              ? 'border-[#d49d6a] dark:border-[#734a26] bg-[#fcf3ea] dark:bg-[#261b12] text-[#703c10] dark:text-[#f0c092]'
+                              : 'border-[#e4dfd6] dark:border-[#28302b] bg-[#f5f2ec] dark:bg-[#121714] text-[#4c534f] dark:text-[#c2c8c3]'
+                        }`}
+                      >
+                        <span className="font-medium">
+                          {item.status === 'rejected'
+                            ? 'Rejection reason: '
+                            : item.status === 'needs_correction'
+                              ? 'Correction requested: '
+                              : item.status === 'pending'
+                                ? 'Previous curator feedback: '
+                                : 'Curator note: '}
+                        </span>
+                        {item.reviewNotes}
+                      </div>
+                    )}
+                    {needsAction && onNavigateProfile && (
+                      <button
+                        type="button"
+                        onClick={onNavigateProfile}
+                        className="text-xs font-medium text-[#1f4e3d] dark:text-[#79b89f] hover:underline cursor-pointer"
+                      >
+                        Edit & resubmit in your Profile →
+                      </button>
+                    )}
                   </div>
-                  <div className="text-xs font-mono uppercase tracking-wider text-[#4c534f] dark:text-[#c2c8c3]">
-                    Status: {item.status}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>

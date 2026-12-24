@@ -44,7 +44,7 @@ import {
   UserProfileRecord,
   UserRole,
 } from '../types/flower';
-import { isSafeImageUrl, isValidFirestoreId } from '../utils/validation';
+import { isSafeImageUrl, isValidFirestoreId, validateResubmissionPatch } from '../utils/validation';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -520,16 +520,37 @@ export async function deleteMyPendingSubmission(submissionId: string): Promise<v
 
 export async function resubmitMySubmission(
   submissionId: string,
-  patch: { commonName?: string; description?: string; locationName?: string }
+  patch: {
+    commonName?: string;
+    scientificName?: string;
+    family?: string;
+    country?: string;
+    locationName?: string;
+    description?: string;
+    imageUrl?: string;
+  }
 ): Promise<void> {
-  if (!isValidFirestoreId(submissionId)) return;
+  if (!isValidFirestoreId(submissionId)) {
+    throw new Error('Invalid submission identifier.');
+  }
+  const validation = validateResubmissionPatch(patch);
+  if (!validation.valid) {
+    const firstError = Object.values(validation.errors)[0] || 'Please check the edited submission fields.';
+    throw new Error(firstError);
+  }
   const payload: Record<string, unknown> = {
     status: 'pending',
     updatedAt: serverTimestamp(),
   };
-  if (patch.commonName) payload.commonName = patch.commonName.trim().slice(0, 100);
-  if (patch.description) payload.description = patch.description.trim().slice(0, 1500);
-  if (patch.locationName) payload.locationName = patch.locationName.trim().slice(0, 120);
+  if (patch.commonName !== undefined) payload.commonName = patch.commonName.trim().slice(0, 100);
+  if (patch.scientificName !== undefined) payload.scientificName = patch.scientificName.trim().slice(0, 120);
+  if (patch.family !== undefined) payload.family = patch.family.trim().slice(0, 80);
+  if (patch.country !== undefined) payload.country = patch.country.trim().slice(0, 80);
+  if (patch.description !== undefined) payload.description = patch.description.trim().slice(0, 1500);
+  if (patch.locationName !== undefined) payload.locationName = patch.locationName.trim().slice(0, 120);
+  if (patch.imageUrl !== undefined && patch.imageUrl.trim() !== '') {
+    payload.imageUrl = patch.imageUrl.trim().slice(0, 1000);
+  }
   await updateDoc(doc(db, 'submissions', submissionId), payload);
 }
 
@@ -585,25 +606,31 @@ export async function moderateSubmissionInDb(
   adminEmail?: string
 ): Promise<void> {
   if (!isValidFirestoreId(submissionId) || !isValidFirestoreId(adminUid)) return;
+  const trimmedNotes = reviewNotes.trim().slice(0, 500);
+  if ((status === 'rejected' || status === 'needs_correction') && trimmedNotes.length < 5) {
+    throw new Error(
+      status === 'rejected'
+        ? 'Please enter a clear rejection reason (at least 5 characters) before rejecting.'
+        : 'Please explain what needs to be corrected (at least 5 characters).'
+    );
+  }
   const path = 'submissions';
   try {
     await updateDoc(doc(db, path, submissionId), {
       status,
-      reviewNotes: reviewNotes.trim().slice(0, 500),
+      reviewNotes: trimmedNotes,
       reviewedBy: adminUid,
       updatedAt: serverTimestamp(),
     });
-    if (adminEmail) {
-      await logAuditEventInDb({
-        actorUid: adminUid,
-        actorEmail: adminEmail,
-        action: `submission_${status}`,
-        targetType: 'submission',
-        targetId: submissionId,
-        summary: `Marked submission ${submissionId} as ${status}${reviewNotes.trim() ? `: ${reviewNotes.trim().slice(0, 120)}` : ''}.`,
-        severity: status === 'rejected' ? 'warning' : 'info',
-      });
-    }
+    await logAuditEventInDb({
+      actorUid: adminUid,
+      actorEmail: adminEmail?.trim() || adminUid,
+      action: `submission_${status}`,
+      targetType: 'submission',
+      targetId: submissionId,
+      summary: `Marked submission ${submissionId} as ${status}${trimmedNotes ? `: ${trimmedNotes.slice(0, 180)}` : ''}.`,
+      severity: status === 'rejected' ? 'warning' : 'info',
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `${path}/${submissionId}`);
   }

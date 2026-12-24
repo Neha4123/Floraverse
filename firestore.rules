@@ -255,7 +255,7 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(flowerId);
     }
 
-    // Community Submissions (owner/admin read, verified non-suspended create, owner edit pending/corrections, admin moderate)
+    // Community Submissions (owner/admin read, verified non-suspended create, owner edit/resubmit pending/corrections/rejected, admin moderate)
     match /submissions/{submissionId} {
       allow get: if isValidId(submissionId) && (isAdmin() || (isSignedIn() && existing().submittedBy == request.auth.uid));
       allow list: if isAdmin() || (isSignedIn() && resource.data.submittedBy == request.auth.uid);
@@ -276,10 +276,14 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewNotes', 'reviewedBy', 'updatedAt']) && incoming().reviewedBy == request.auth.uid) ||
+          (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewNotes', 'reviewedBy', 'updatedAt'])
+            && incoming().reviewedBy == request.auth.uid
+            && (!(incoming().status in ['rejected', 'needs_correction'])
+              || ('reviewNotes' in incoming() && incoming().reviewNotes is string && incoming().reviewNotes.trim().size() >= 5))) ||
           (isNotSuspended()
             && existing().submittedBy == request.auth.uid
-            && existing().status in ['pending', 'needs_correction']
+            && existing().status in ['pending', 'needs_correction', 'rejected']
             && incoming().status == 'pending'
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'commonName', 'scientificName', 'family', 'description', 'country',

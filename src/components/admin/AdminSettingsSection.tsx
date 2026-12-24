@@ -106,7 +106,7 @@ export function AdminSettingsSection({
               onChange={(e) => setAutoApproveSubmissions(e.target.checked)}
               className="accent-[#1f4e3d] dark:accent-[#79b89f]"
             />
-            Auto-approve trusted submissions (off recommended for public moderation)
+            Auto-approve trusted submissions (disabled in enforcement rules — all new submissions start as Pending for manual review)
           </label>
           <label className="flex items-center gap-2 cursor-pointer">
             <input

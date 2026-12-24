@@ -16,7 +16,7 @@ import {
   toggleFavoriteInDb,
 } from './lib/firebase';
 import { trackAnalyticsEvent } from './lib/botanicalApi';
-import { canAccessAdminPanel } from './utils/validation';
+import { canAccessAdminPanel, validateModerationDecision } from './utils/validation';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
@@ -351,9 +351,25 @@ export default function App() {
   ) => {
     const target = submissions.find((s) => s.id === submissionId);
     if (!target || !user || !isAdmin) return;
+    const trimmedNotes = notes.trim();
+    const check = validateModerationDecision({
+      currentStatus: target.status,
+      nextStatus,
+      notes: trimmedNotes,
+      isAdmin,
+    });
+    if (!check.valid) {
+      throw new Error(check.error || 'Invalid moderation decision.');
+    }
 
     if (!target.isLocalDemo) {
-      await moderateSubmissionInDb(submissionId, nextStatus, notes, user.uid, user.email || undefined);
+      await moderateSubmissionInDb(
+        submissionId,
+        nextStatus,
+        trimmedNotes,
+        user.uid,
+        user.email || undefined
+      );
     }
 
     setSubmissions((prev) =>
@@ -362,7 +378,7 @@ export default function App() {
           ? {
               ...item,
               status: nextStatus,
-              reviewNotes: notes,
+              reviewNotes: trimmedNotes,
               reviewedBy: user.uid,
               updatedAt: new Date().toISOString(),
             }
@@ -478,6 +494,7 @@ export default function App() {
               onOpenAuth={() => setAuthModalOpen(true)}
               onSubmissionCreated={handleSubmissionCreated}
               mySubmissions={mySubmissions}
+              onNavigateProfile={() => navigate('profile')}
             />
           )}
 

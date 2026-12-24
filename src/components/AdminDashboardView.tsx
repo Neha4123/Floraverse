@@ -417,7 +417,10 @@ export function AdminDashboardView({
             <AdminSubmissionsSection
               currentAdmin={user}
               submissions={submissions}
-              onModerate={onModerate}
+              onModerate={async (submissionId, nextStatus, notes) => {
+                await onModerate(submissionId, nextStatus, notes);
+                void fetchAuditLogsAdmin(100).then(setAuditLogs).catch(() => {});
+              }}
               onNotify={notify}
             />
           )}

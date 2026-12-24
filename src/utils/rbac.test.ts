@@ -7,6 +7,7 @@ import {
   evaluatePasswordStrength,
   isSafeInternalRedirect,
   sanitizeModel3DFile,
+  validateModerationDecision,
 } from './validation.ts';
 
 test('canAccessAdminPanel enforces authentication, suspension, verification, and admin role', () => {
@@ -42,7 +43,7 @@ test('canAccessAdminPanel enforces authentication, suspension, verification, and
   );
 });
 
-test('canManageSubmission restricts mutations to owner pending/corrections or admins', () => {
+test('canManageSubmission allows owner resubmission of pending, needs_correction, and rejected entries only', () => {
   assert.equal(
     canManageSubmission({
       actorUid: null,
@@ -75,6 +76,15 @@ test('canManageSubmission restricts mutations to owner pending/corrections or ad
       actorUid: 'u1',
       actorIsAdmin: false,
       submissionOwnerUid: 'u1',
+      submissionStatus: 'rejected',
+    }),
+    true
+  );
+  assert.equal(
+    canManageSubmission({
+      actorUid: 'u1',
+      actorIsAdmin: false,
+      submissionOwnerUid: 'u1',
       submissionStatus: 'approved',
     }),
     false
@@ -84,7 +94,7 @@ test('canManageSubmission restricts mutations to owner pending/corrections or ad
       actorUid: 'u2',
       actorIsAdmin: false,
       submissionOwnerUid: 'u1',
-      submissionStatus: 'pending',
+      submissionStatus: 'rejected',
     }),
     false
   );
@@ -104,6 +114,90 @@ test('canTransitionSubmissionStatus supports needs_correction for admins only', 
   assert.equal(canTransitionSubmissionStatus('pending', 'needs_correction', true), true);
   assert.equal(canTransitionSubmissionStatus('needs_correction', 'approved', true), true);
   assert.equal(canTransitionSubmissionStatus('approved', 'approved', true), false);
+});
+
+test('validateModerationDecision blocks non-admins and requires a clear reason for reject/corrections', () => {
+  assert.equal(
+    validateModerationDecision({
+      currentStatus: 'pending',
+      nextStatus: 'approved',
+      notes: '',
+      isAdmin: false,
+    }).valid,
+    false
+  );
+  assert.equal(
+    validateModerationDecision({
+      currentStatus: 'pending',
+      nextStatus: 'rejected',
+      notes: '',
+      isAdmin: true,
+    }).valid,
+    false
+  );
+  assert.equal(
+    validateModerationDecision({
+      currentStatus: 'pending',
+      nextStatus: 'rejected',
+      notes: '   ',
+      isAdmin: true,
+    }).valid,
+    false
+  );
+  assert.equal(
+    validateModerationDecision({
+      currentStatus: 'pending',
+      nextStatus: 'rejected',
+      notes: 'no',
+      isAdmin: true,
+    }).valid,
+    false
+  );
+  assert.equal(
+    validateModerationDecision({
+      currentStatus: 'pending',
+      nextStatus: 'needs_correction',
+      notes: 'ok',
+      isAdmin: true,
+    }).valid,
+    false
+  );
+  assert.equal(
+    validateModerationDecision({
+      currentStatus: 'pending',
+      nextStatus: 'rejected',
+      notes: 'Photo is too blurry to verify petal morphology.',
+      isAdmin: true,
+    }).valid,
+    true
+  );
+  assert.equal(
+    validateModerationDecision({
+      currentStatus: 'pending',
+      nextStatus: 'needs_correction',
+      notes: 'Please add the exact mountain elevation and country.',
+      isAdmin: true,
+    }).valid,
+    true
+  );
+  assert.equal(
+    validateModerationDecision({
+      currentStatus: 'pending',
+      nextStatus: 'approved',
+      notes: '',
+      isAdmin: true,
+    }).valid,
+    true
+  );
+  assert.equal(
+    validateModerationDecision({
+      currentStatus: 'rejected',
+      nextStatus: 'rejected',
+      notes: 'Still blurry.',
+      isAdmin: true,
+    }).valid,
+    false
+  );
 });
 
 test('sanitizeModel3DFile accepts valid GLB/GLTF and rejects unsafe or oversized files', () => {

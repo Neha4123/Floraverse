@@ -15,7 +15,7 @@ export const FIELD_LIMITS = {
   country: { min: 2, max: 80 },
   locationName: { min: 2, max: 120 },
   imageUrl: { min: 8, max: 1000 },
-  reviewNotes: { max: 500 },
+  reviewNotes: { minReason: 5, max: 500 },
   displayName: { min: 1, max: 80 },
 } as const;
 
@@ -150,6 +150,97 @@ export function canTransitionSubmissionStatus(
   );
 }
 
+export function validateModerationDecision(input: {
+  currentStatus: SubmissionStatus;
+  nextStatus: SubmissionStatus;
+  notes: string;
+  isAdmin: boolean;
+}): { valid: boolean; error?: string } {
+  if (!input.isAdmin) {
+    return { valid: false, error: 'Only administrators can moderate submissions.' };
+  }
+  if (!canTransitionSubmissionStatus(input.currentStatus, input.nextStatus, true)) {
+    return { valid: false, error: `Submission is already ${input.nextStatus.replace('_', ' ')}.` };
+  }
+  const trimmed = input.notes.trim();
+  if (trimmed.length > FIELD_LIMITS.reviewNotes.max) {
+    return {
+      valid: false,
+      error: `Moderation notes must be ${FIELD_LIMITS.reviewNotes.max} characters or fewer.`,
+    };
+  }
+  if (
+    (input.nextStatus === 'rejected' || input.nextStatus === 'needs_correction') &&
+    trimmed.length < FIELD_LIMITS.reviewNotes.minReason
+  ) {
+    return {
+      valid: false,
+      error:
+        input.nextStatus === 'rejected'
+          ? 'Please enter a clear rejection reason (at least 5 characters) before rejecting.'
+          : 'Please explain what needs to be corrected (at least 5 characters).',
+    };
+  }
+  return { valid: true };
+}
+
+export function validateResubmissionPatch(patch: {
+  commonName?: string;
+  scientificName?: string;
+  family?: string;
+  country?: string;
+  locationName?: string;
+  description?: string;
+  imageUrl?: string;
+}): ValidationResult {
+  const errors: Record<string, string> = {};
+  if (patch.commonName !== undefined) {
+    const v = patch.commonName.trim();
+    if (v.length < FIELD_LIMITS.commonName.min || v.length > FIELD_LIMITS.commonName.max) {
+      errors.commonName = `Common name must be ${FIELD_LIMITS.commonName.min}–${FIELD_LIMITS.commonName.max} characters.`;
+    }
+  }
+  if (patch.scientificName !== undefined) {
+    const v = patch.scientificName.trim();
+    if (v.length < FIELD_LIMITS.scientificName.min || v.length > FIELD_LIMITS.scientificName.max) {
+      errors.scientificName = `Scientific name must be ${FIELD_LIMITS.scientificName.min}–${FIELD_LIMITS.scientificName.max} characters.`;
+    }
+  }
+  if (patch.family !== undefined) {
+    const v = patch.family.trim();
+    if (v.length < FIELD_LIMITS.family.min || v.length > FIELD_LIMITS.family.max) {
+      errors.family = `Botanical family must be ${FIELD_LIMITS.family.min}–${FIELD_LIMITS.family.max} characters.`;
+    }
+  }
+  if (patch.country !== undefined) {
+    const v = patch.country.trim();
+    if (v.length < FIELD_LIMITS.country.min || v.length > FIELD_LIMITS.country.max) {
+      errors.country = `Country must be ${FIELD_LIMITS.country.min}–${FIELD_LIMITS.country.max} characters.`;
+    }
+  }
+  if (patch.locationName !== undefined) {
+    const v = patch.locationName.trim();
+    if (v.length < FIELD_LIMITS.locationName.min || v.length > FIELD_LIMITS.locationName.max) {
+      errors.locationName = `Location must be ${FIELD_LIMITS.locationName.min}–${FIELD_LIMITS.locationName.max} characters.`;
+    }
+  }
+  if (patch.description !== undefined) {
+    const v = patch.description.trim();
+    if (v.length < FIELD_LIMITS.description.min || v.length > FIELD_LIMITS.description.max) {
+      errors.description = `Description must be ${FIELD_LIMITS.description.min}–${FIELD_LIMITS.description.max} characters.`;
+    }
+  }
+  if (patch.imageUrl !== undefined && patch.imageUrl.trim() !== '') {
+    if (!isSafeImageUrl(patch.imageUrl, false)) {
+      errors.imageUrl = 'Image URL must start with https://.';
+    }
+  }
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+  };
+}
+
 export function sanitizeImageFile(file: File): string | null {
   const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
   if (!allowedTypes.includes(file.type)) {
@@ -235,7 +326,11 @@ export function canManageSubmission(input: {
   if (!input.actorUid) return false;
   if (input.actorIsAdmin) return true;
   if (input.actorUid !== input.submissionOwnerUid) return false;
-  return input.submissionStatus === 'pending' || input.submissionStatus === 'needs_correction';
+  return (
+    input.submissionStatus === 'pending' ||
+    input.submissionStatus === 'needs_correction' ||
+    input.submissionStatus === 'rejected'
+  );
 }
 
 export function isValidFirestoreId(id: string): boolean {

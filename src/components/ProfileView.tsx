@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
-import type { FlowerSubmission, UserProfileRecord } from '../types/flower';
+import type { FlowerSubmission, SubmissionStatus, UserProfileRecord } from '../types/flower';
 import {
   deleteMyPendingSubmission,
   fetchMyUserProfile,
@@ -23,6 +23,30 @@ import {
   updateMyUserProfile,
 } from '../lib/firebase';
 import { formatCoordinates } from '../utils/catalog';
+import { canManageSubmission, validateResubmissionPatch } from '../utils/validation';
+
+const STATUS_BADGE_MAP: Record<SubmissionStatus, { label: string; className: string }> = {
+  pending: {
+    label: 'Pending review',
+    className:
+      'border border-[#d8bd7c] dark:border-[#6e5b2e] bg-[#fbf7ec] dark:bg-[#231f13] text-[#5c4412] dark:text-[#ead294]',
+  },
+  needs_correction: {
+    label: 'Needs correction',
+    className:
+      'border border-[#d49d6a] dark:border-[#734a26] bg-[#fcf3ea] dark:bg-[#261b12] text-[#703c10] dark:text-[#f0c092]',
+  },
+  approved: {
+    label: 'Approved',
+    className:
+      'border border-[#9bc0b0] dark:border-[#3d6b57] bg-[#eff6f2] dark:bg-[#16251f] text-[#183d30] dark:text-[#b6dfd0]',
+  },
+  rejected: {
+    label: 'Rejected',
+    className:
+      'border border-[#c98882] dark:border-[#6e332e] bg-[#fbf1f0] dark:bg-[#2a1716] text-[#7a241e] dark:text-[#f0bab5]',
+  },
+};
 
 interface ProfileViewProps {
   user: User | null;
@@ -62,7 +86,17 @@ export function ProfileView({
   const [mfaBusy, setMfaBusy] = useState(false);
 
   const [editingSubId, setEditingSubId] = useState<string | null>(null);
-  const [editDesc, setEditDesc] = useState('');
+  const [editDraft, setEditDraft] = useState({
+    commonName: '',
+    scientificName: '',
+    family: '',
+    country: '',
+    locationName: '',
+    description: '',
+    imageUrl: '',
+  });
+  const [editError, setEditError] = useState('');
+  const [resubmitting, setResubmitting] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -197,13 +231,23 @@ export function ProfileView({
   };
 
   const handleResubmit = async (id: string) => {
+    setEditError('');
+    const validation = validateResubmissionPatch(editDraft);
+    if (!validation.valid) {
+      setEditError(Object.values(validation.errors)[0] || 'Please check the edited fields.');
+      return;
+    }
+    setResubmitting(true);
     try {
-      await resubmitMySubmission(id, { description: editDesc });
+      await resubmitMySubmission(id, editDraft);
       setEditingSubId(null);
+      setEditError('');
       onSubmissionMutated();
-      setNotice('Updated submission sent back for review.');
+      setNotice('Updated submission sent back for curator review (status: Pending review).');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not update submission.');
+      setEditError(err instanceof Error ? err.message : 'Could not update submission.');
+    } finally {
+      setResubmitting(false);
     }
   };
 
@@ -445,47 +489,153 @@ export function ProfileView({
         ) : (
           <div className="divide-y divide-[#e4dfd6] dark:divide-[#28302b] border border-[#e4dfd6] dark:border-[#28302b] bg-white dark:bg-[#161b18]">
             {mySubmissions.map((sub) => {
-              const editable = sub.status === 'pending' || sub.status === 'needs_correction';
+              const editable = canManageSubmission({
+                actorUid: user.uid,
+                actorIsAdmin: false,
+                submissionOwnerUid: sub.submittedBy,
+                submissionStatus: sub.status,
+              });
+              const canDelete = sub.status === 'pending' || sub.status === 'needs_correction';
+              const badge = STATUS_BADGE_MAP[sub.status] || STATUS_BADGE_MAP.pending;
               return (
-                <div key={sub.id} className="p-4 space-y-2 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <div className="font-medium text-sm text-[#1a1d1b] dark:text-[#f1efe9]">
-                        {sub.commonName} <span className="italic font-normal text-[#68706b]">({sub.scientificName})</span>
-                      </div>
-                      <div className="text-[#68706b] dark:text-[#939d97]">
-                        {sub.locationName}, {sub.country} · {formatCoordinates(sub.latitude, sub.longitude)}
+                <div key={sub.id} className="p-4 space-y-2.5 text-xs">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex items-start gap-3">
+                      {sub.imageUrl && (
+                        <img
+                          src={sub.imageUrl}
+                          alt={sub.commonName}
+                          referrerPolicy="no-referrer"
+                          className="w-12 h-12 object-cover border border-[#e4dfd6] dark:border-[#28302b] shrink-0 bg-[#f2efe9] dark:bg-[#19201c]"
+                        />
+                      )}
+                      <div>
+                        <div className="font-medium text-sm text-[#1a1d1b] dark:text-[#f1efe9]">
+                          {sub.commonName}{' '}
+                          <span className="italic font-normal text-[#68706b] dark:text-[#939d97]">
+                            ({sub.scientificName})
+                          </span>
+                        </div>
+                        <div className="text-[#68706b] dark:text-[#939d97]">
+                          {sub.locationName}, {sub.country} · {formatCoordinates(sub.latitude, sub.longitude)}
+                        </div>
                       </div>
                     </div>
-                    <span className="font-mono uppercase tracking-wider text-[11px]">
-                      {sub.status.replace('_', ' ')}
+                    <span className={`font-mono uppercase tracking-wider text-[10px] px-2 py-1 ${badge.className}`}>
+                      {badge.label}
                     </span>
                   </div>
                   {sub.reviewNotes && (
-                    <p className="text-[#4c534f] dark:text-[#c2c8c3] bg-[#f5f2ec] dark:bg-[#121714] p-2.5">
-                      Moderator feedback: {sub.reviewNotes}
+                    <p
+                      className={`p-2.5 border ${
+                        sub.status === 'rejected'
+                          ? 'border-[#c98882] dark:border-[#6e332e] bg-[#fbf1f0] dark:bg-[#2a1716] text-[#7a241e] dark:text-[#f0bab5]'
+                          : sub.status === 'needs_correction'
+                            ? 'border-[#d49d6a] dark:border-[#734a26] bg-[#fcf3ea] dark:bg-[#261b12] text-[#703c10] dark:text-[#f0c092]'
+                            : 'border-[#e4dfd6] dark:border-[#28302b] bg-[#f5f2ec] dark:bg-[#121714] text-[#4c534f] dark:text-[#c2c8c3]'
+                      }`}
+                    >
+                      <span className="font-medium">
+                        {sub.status === 'rejected'
+                          ? 'Rejection reason: '
+                          : sub.status === 'needs_correction'
+                            ? 'Correction requested: '
+                            : sub.status === 'pending'
+                              ? 'Previous curator feedback: '
+                              : 'Curator note: '}
+                      </span>
+                      {sub.reviewNotes}
                     </p>
                   )}
                   {editingSubId === sub.id ? (
-                    <div className="space-y-2 pt-1">
-                      <textarea
-                        rows={2}
-                        value={editDesc}
-                        onChange={(e) => setEditDesc(e.target.value)}
-                        className="w-full p-2 bg-[#faf8f4] dark:bg-[#0f1311] border border-[#e4dfd6] dark:border-[#28302b]"
-                      />
-                      <div className="flex gap-2">
+                    <div className="space-y-3 pt-2 border-t border-[#e4dfd6] dark:border-[#28302b]">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <label className="space-y-1">
+                          <span className="text-[11px] text-[#4c534f] dark:text-[#c2c8c3]">Common name</span>
+                          <input
+                            type="text"
+                            value={editDraft.commonName}
+                            onChange={(e) => setEditDraft((d) => ({ ...d, commonName: e.target.value }))}
+                            className="w-full h-9 px-2.5 bg-[#faf8f4] dark:bg-[#0f1311] border border-[#e4dfd6] dark:border-[#28302b]"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="text-[11px] text-[#4c534f] dark:text-[#c2c8c3]">Scientific name</span>
+                          <input
+                            type="text"
+                            value={editDraft.scientificName}
+                            onChange={(e) => setEditDraft((d) => ({ ...d, scientificName: e.target.value }))}
+                            className="w-full h-9 px-2.5 italic bg-[#faf8f4] dark:bg-[#0f1311] border border-[#e4dfd6] dark:border-[#28302b]"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="text-[11px] text-[#4c534f] dark:text-[#c2c8c3]">Botanical family</span>
+                          <input
+                            type="text"
+                            value={editDraft.family}
+                            onChange={(e) => setEditDraft((d) => ({ ...d, family: e.target.value }))}
+                            className="w-full h-9 px-2.5 bg-[#faf8f4] dark:bg-[#0f1311] border border-[#e4dfd6] dark:border-[#28302b]"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="text-[11px] text-[#4c534f] dark:text-[#c2c8c3]">Country</span>
+                          <input
+                            type="text"
+                            value={editDraft.country}
+                            onChange={(e) => setEditDraft((d) => ({ ...d, country: e.target.value }))}
+                            className="w-full h-9 px-2.5 bg-[#faf8f4] dark:bg-[#0f1311] border border-[#e4dfd6] dark:border-[#28302b]"
+                          />
+                        </label>
+                        <label className="space-y-1 sm:col-span-2">
+                          <span className="text-[11px] text-[#4c534f] dark:text-[#c2c8c3]">Specific location</span>
+                          <input
+                            type="text"
+                            value={editDraft.locationName}
+                            onChange={(e) => setEditDraft((d) => ({ ...d, locationName: e.target.value }))}
+                            className="w-full h-9 px-2.5 bg-[#faf8f4] dark:bg-[#0f1311] border border-[#e4dfd6] dark:border-[#28302b]"
+                          />
+                        </label>
+                        <label className="space-y-1 sm:col-span-2">
+                          <span className="text-[11px] text-[#4c534f] dark:text-[#c2c8c3]">Image URL (https://)</span>
+                          <input
+                            type="url"
+                            value={editDraft.imageUrl}
+                            onChange={(e) => setEditDraft((d) => ({ ...d, imageUrl: e.target.value }))}
+                            className="w-full h-9 px-2.5 bg-[#faf8f4] dark:bg-[#0f1311] border border-[#e4dfd6] dark:border-[#28302b]"
+                          />
+                        </label>
+                      </div>
+                      <label className="block space-y-1">
+                        <span className="text-[11px] text-[#4c534f] dark:text-[#c2c8c3]">Description (min 10 chars)</span>
+                        <textarea
+                          rows={3}
+                          value={editDraft.description}
+                          onChange={(e) => setEditDraft((d) => ({ ...d, description: e.target.value }))}
+                          className="w-full p-2.5 bg-[#faf8f4] dark:bg-[#0f1311] border border-[#e4dfd6] dark:border-[#28302b]"
+                        />
+                      </label>
+                      {editError && (
+                        <p role="alert" className="text-[11px] text-[#a32e27] dark:text-[#f0a59f]">
+                          {editError}
+                        </p>
+                      )}
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
+                          disabled={resubmitting}
                           onClick={() => void handleResubmit(sub.id)}
-                          className="px-3 py-1.5 bg-[#1f4e3d] text-white dark:bg-[#79b89f] dark:text-[#0f1311] cursor-pointer"
+                          className="px-3.5 py-1.5 bg-[#1f4e3d] text-white dark:bg-[#79b89f] dark:text-[#0f1311] disabled:opacity-60 cursor-pointer inline-flex items-center gap-1.5"
                         >
-                          Save & resubmit
+                          {resubmitting && <Loader2 className="w-3 h-3 animate-spin" />}
+                          Save & resubmit for review
                         </button>
                         <button
                           type="button"
-                          onClick={() => setEditingSubId(null)}
-                          className="px-3 py-1.5 border border-[#e4dfd6] dark:border-[#28302b] cursor-pointer"
+                          onClick={() => {
+                            setEditingSubId(null);
+                            setEditError('');
+                          }}
+                          className="px-3.5 py-1.5 border border-[#e4dfd6] dark:border-[#28302b] cursor-pointer"
                         >
                           Cancel
                         </button>
@@ -497,19 +647,34 @@ export function ProfileView({
                         type="button"
                         onClick={() => {
                           setEditingSubId(sub.id);
-                          setEditDesc(sub.description);
+                          setEditError('');
+                          setEditDraft({
+                            commonName: sub.commonName,
+                            scientificName: sub.scientificName,
+                            family: sub.family,
+                            country: sub.country,
+                            locationName: sub.locationName,
+                            description: sub.description,
+                            imageUrl: sub.imageUrl,
+                          });
                         }}
-                        className="text-[#1f4e3d] dark:text-[#79b89f] hover:underline cursor-pointer"
+                        className="text-[#1f4e3d] dark:text-[#79b89f] hover:underline cursor-pointer font-medium"
                       >
-                        Edit / resubmit
+                        {sub.status === 'rejected'
+                          ? 'Correct & resubmit'
+                          : sub.status === 'needs_correction'
+                            ? 'Apply corrections & resubmit'
+                            : 'Edit / resubmit'}
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleDeleteSub(sub.id)}
-                        className="text-[#8c2b24] dark:text-[#f0b4ae] hover:underline cursor-pointer"
-                      >
-                        Delete
-                      </button>
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteSub(sub.id)}
+                          className="text-[#8c2b24] dark:text-[#f0b4ae] hover:underline cursor-pointer"
+                        >
+                          Delete
+                        </button>
+                      )}
                     </div>
                   ) : null}
                 </div>
