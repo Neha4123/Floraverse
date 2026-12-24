@@ -985,13 +985,15 @@ async function createServer() {
         res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(path.join(distDir, 'index.html'));
       });
+    } else {
+      console.error('[Floraverse] WARNING: dist/ directory not found. Run "npm run build" before starting in production.');
     }
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = app.listen(PORT, '0.0.0.0', () => {
     const initialCount = store.getAll().length;
     console.log(
-      `[Floraverse] Server ready on http://0.0.0.0:${PORT} (${initialCount} indexed WFO species)`
+      `[Floraverse] Server ready on http://0.0.0.0:${PORT} (${initialCount} indexed WFO species, mode=${IS_PROD ? 'production' : 'development'})`
     );
 
     // Keyless initial bootstrap: if the botanical database is ever empty,
@@ -1022,6 +1024,14 @@ async function createServer() {
         });
     }
   });
+
+  const shutdown = (signal: string) => {
+    console.log(`[Floraverse] Received ${signal}, shutting down gracefully...`);
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 10_000).unref();
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 createServer().catch((err) => {

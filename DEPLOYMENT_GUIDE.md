@@ -9,10 +9,10 @@ Floraverse is a **full-stack Node.js + Express + React (Vite)** application. **D
 
 ### Recommended Hosting Platform
 1. **Google AI Studio Publish** *(simplest, matches current runtime directly — runs on Cloud Run with automatic HTTPS and secret injection).*
-2. **Alternative (self-hosted):** **Google Cloud Run** (or Render / Railway / Fly.io) running Node **22+** with:
-   - Build command: `npm run build`
-   - Start command: `NODE_ENV=production node server.ts`
-   - Port: `PORT` env var (defaults to `3000`)
+2. **Alternative (self-hosted — Render Blueprint included in `render.yaml`):** **Render** (or Google Cloud Run / Railway / Fly.io) running Node **20+** (22 recommended) with:
+   - Build command: `npm install && npm run build` *(builds React frontend to `dist/` and compiles `server.ts` to `server.js` via `esbuild`)*
+   - Start command: `npm start` *(runs `NODE_ENV=production node server.js`)*
+   - Port: `PORT` env var (defaults to `3000`, bound to `0.0.0.0`)
    - Health check path: `/api/health`
 
 *(Note: Hosting/Firebase costs depend on live traffic and active plan tiers. Firebase Spark is $0/month for Auth/Firestore free quotas; Supabase Free includes 1 GB Storage; verify current Cloud Run/Firebase/Supabase pricing pages before scaling.)*
