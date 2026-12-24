@@ -1,0 +1,71 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.admin == true ||
+        request.auth.token.role == 'admin' ||
+        request.auth.token.email == 'neha.r.connect@gmail.com'
+      );
+    }
+
+    function isValidImage() {
+      return request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('^image/(jpeg|png|webp)$');
+    }
+
+    function isValidModel3D() {
+      return request.resource.size > 0
+        && request.resource.size <= 25 * 1024 * 1024
+        && (
+          request.resource.contentType == 'model/gltf-binary' ||
+          request.resource.contentType == 'model/gltf+json' ||
+          request.resource.contentType == 'application/octet-stream'
+        )
+        && request.resource.name.matches('^.+\\.(glb|gltf|GLB|GLTF)$');
+    }
+
+    // Community submission photographs (owner upload, verified only, JPEG/PNG/WebP max 5 MB)
+    match /submissions/{userId}/{fileName} {
+      allow read: if true;
+      allow create, update: if isVerifiedUser() && request.auth.uid == userId && isValidImage();
+      allow delete: if isAdmin() || (isVerifiedUser() && request.auth.uid == userId);
+    }
+
+    // Community optional 3D models (owner upload, verified only, GLB/GLTF max 25 MB)
+    match /models/{userId}/{fileName} {
+      allow read: if true;
+      allow create, update: if isVerifiedUser() && request.auth.uid == userId && isValidModel3D();
+      allow delete: if isAdmin() || (isVerifiedUser() && request.auth.uid == userId);
+    }
+
+    // Catalog curated photographs (admin write only)
+    match /flowers/{flowerId}/{fileName} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidImage();
+      allow delete: if isAdmin();
+    }
+
+    // Catalog curated 3D models (admin write only)
+    match /catalog-models/{flowerId}/{fileName} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidModel3D();
+      allow delete: if isAdmin();
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Floraverse",
+  "description": "An editorial floral discovery platform featuring interactive 3D botanical models, a searchable global flower encyclopedia, an interactive world atlas, community submissions, and an admin curation dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

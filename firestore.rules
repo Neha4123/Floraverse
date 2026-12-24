@@ -1,0 +1,367 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function hasAdminClaim() {
+      return isSignedIn() && (
+        request.auth.token.admin == true ||
+        request.auth.token.role == 'admin'
+      );
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        hasAdminClaim() ||
+        request.auth.token.email == 'neha.r.connect@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isNotSuspended() {
+      return isSignedIn() && (
+        !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status != 'suspended'
+      );
+    }
+
+    function isValidRegion(val) {
+      return val is string && val in [
+        'East Asia', 'South Asia', 'Europe', 'North America', 'South America', 'Africa', 'Oceania'
+      ];
+    }
+
+    function isValidClimate(val) {
+      return val is string && val in [
+        'Tropical', 'Subtropical', 'Temperate', 'Mediterranean', 'Alpine', 'Arid'
+      ];
+    }
+
+    function isValidColor(val) {
+      return val is string && val in [
+        'Pink', 'Red', 'Blue', 'Yellow', 'Orange', 'Purple', 'White'
+      ];
+    }
+
+    function isValidFlowerType(val) {
+      return val is string && val in [
+        'Tree Blossom', 'Shrub', 'Aquatic', 'Perennial', 'Wildflower', 'Bulb', 'Orchid'
+      ];
+    }
+
+    function isValidConservation(val) {
+      return val is string && val in [
+        'Least Concern', 'Near Threatened', 'Vulnerable', 'Endangered', 'Cultivated'
+      ];
+    }
+
+    function isValidHttpsOrLocalAsset(url) {
+      return url is string && url.size() >= 8 && url.size() <= 1000 && (
+        url.matches('^https://.+') || url.matches('^/src/assets/.+')
+      );
+    }
+
+    function isValidHttpsUrl(url) {
+      return url is string && url.size() >= 8 && url.size() <= 1000 && url.matches('^https://.+');
+    }
+
+    function isValidCoords(lat, lng) {
+      return lat is number && lat >= -90 && lat <= 90 && lng is number && lng >= -180 && lng <= 180;
+    }
+
+    function isValidFlower(data) {
+      return data.keys().hasAll([
+          'commonName', 'scientificName', 'family', 'description', 'country',
+          'region', 'climate', 'color', 'flowerType', 'bloomSeason', 'habitat',
+          'conservationStatus', 'imageUrl', 'latitude', 'longitude', 'createdBy', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'commonName', 'scientificName', 'family', 'description', 'country',
+          'region', 'climate', 'color', 'flowerType', 'bloomSeason', 'habitat',
+          'conservationStatus', 'verificationStatus', 'imageUrl', 'model3DUrl',
+          'latitude', 'longitude', 'createdBy', 'createdAt'
+        ])
+        && data.commonName is string && data.commonName.size() >= 2 && data.commonName.size() <= 100
+        && data.scientificName is string && data.scientificName.size() >= 2 && data.scientificName.size() <= 120
+        && data.family is string && data.family.size() >= 2 && data.family.size() <= 80
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 2000
+        && data.country is string && data.country.size() >= 2 && data.country.size() <= 80
+        && isValidRegion(data.region)
+        && isValidClimate(data.climate)
+        && isValidColor(data.color)
+        && isValidFlowerType(data.flowerType)
+        && data.bloomSeason is string && data.bloomSeason.size() >= 3 && data.bloomSeason.size() <= 60
+        && data.habitat is string && data.habitat.size() >= 5 && data.habitat.size() <= 300
+        && isValidConservation(data.conservationStatus)
+        && (!('verificationStatus' in data) || data.verificationStatus in ['verified', 'needs_review', 'incomplete'])
+        && isValidHttpsOrLocalAsset(data.imageUrl)
+        && (!('model3DUrl' in data) || isValidHttpsUrl(data.model3DUrl))
+        && isValidCoords(data.latitude, data.longitude)
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll([
+          'commonName', 'scientificName', 'family', 'description', 'country',
+          'region', 'climate', 'color', 'flowerType', 'locationName',
+          'imageUrl', 'latitude', 'longitude', 'status', 'submittedBy',
+          'submitterName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'commonName', 'scientificName', 'family', 'description', 'country',
+          'region', 'climate', 'color', 'flowerType', 'locationName',
+          'imageUrl', 'model3DUrl', 'latitude', 'longitude', 'status', 'submittedBy',
+          'submitterName', 'reviewNotes', 'reviewedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.commonName is string && data.commonName.size() >= 2 && data.commonName.size() <= 100
+        && data.scientificName is string && data.scientificName.size() >= 2 && data.scientificName.size() <= 120
+        && data.family is string && data.family.size() >= 2 && data.family.size() <= 80
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 1500
+        && data.country is string && data.country.size() >= 2 && data.country.size() <= 80
+        && isValidRegion(data.region)
+        && isValidClimate(data.climate)
+        && isValidColor(data.color)
+        && isValidFlowerType(data.flowerType)
+        && data.locationName is string && data.locationName.size() >= 2 && data.locationName.size() <= 120
+        && isValidHttpsUrl(data.imageUrl)
+        && (!('model3DUrl' in data) || isValidHttpsUrl(data.model3DUrl))
+        && isValidCoords(data.latitude, data.longitude)
+        && data.status is string && data.status in ['pending', 'needs_correction', 'approved', 'rejected']
+        && isValidId(data.submittedBy)
+        && data.submitterName is string && data.submitterName.size() >= 1 && data.submitterName.size() <= 80
+        && (!('reviewNotes' in data) || (data.reviewNotes is string && data.reviewNotes.size() <= 500))
+        && (!('reviewedBy' in data) || isValidId(data.reviewedBy))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'role', 'status',
+          'bio', 'location', 'photoURL', 'createdAt', 'updatedAt', 'lastLoginAt'
+        ])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.role is string && data.role in ['user', 'member', 'admin']
+        && (!('status' in data) || data.status in ['active', 'suspended'])
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 400))
+        && (!('location' in data) || (data.location is string && data.location.size() <= 100))
+        && (!('photoURL' in data) || isValidHttpsUrl(data.photoURL))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('lastLoginAt' in data) || data.lastLoginAt is timestamp);
+    }
+
+    function isValidFavorite(data) {
+      return data.keys().hasAll(['userId', 'flowerId', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'flowerId', 'createdAt'])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && isValidId(data.flowerId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+          'actorUid', 'actorEmail', 'action', 'targetType', 'targetId', 'summary', 'severity', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'actorUid', 'actorEmail', 'action', 'targetType', 'targetId', 'summary', 'severity', 'createdAt'
+        ])
+        && data.actorUid == request.auth.uid
+        && isValidId(data.actorUid)
+        && data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 160
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 80
+        && data.targetType is string && data.targetType.size() >= 2 && data.targetType.size() <= 40
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 160
+        && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 500
+        && data.severity is string && data.severity in ['info', 'warning', 'security']
+        && data.createdAt == request.time;
+    }
+
+    function isValidAnalyticsEvent(data) {
+      return data.keys().hasAll(['eventType', 'createdAt'])
+        && data.keys().hasOnly(['eventType', 'label', 'country', 'continent', 'createdAt'])
+        && data.eventType is string
+        && data.eventType in ['flower_view', 'search', 'viewer_2d', 'viewer_3d', 'favorite', 'login', 'login_failed', 'registration']
+        && (!('label' in data) || (data.label is string && data.label.size() <= 120))
+        && (!('country' in data) || (data.country is string && data.country.size() <= 80))
+        && (!('continent' in data) || (data.continent is string && data.continent.size() <= 40))
+        && data.createdAt == request.time;
+    }
+
+    function isValidSiteSetting(data) {
+      return data.keys().hasAll([
+          'siteName', 'requireEmailVerification', 'autoApproveSubmissions', 'allowUser3DUploads', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'siteName', 'requireEmailVerification', 'autoApproveSubmissions', 'allowUser3DUploads',
+          'maxPhotoSizeMB', 'maxModelSizeMB', 'announcement', 'defaultImportBatchSize', 'updatedAt', 'updatedBy'
+        ])
+        && data.siteName is string && data.siteName.size() >= 2 && data.siteName.size() <= 80
+        && data.requireEmailVerification is bool
+        && data.autoApproveSubmissions is bool
+        && data.allowUser3DUploads is bool
+        && (!('maxPhotoSizeMB' in data) || (data.maxPhotoSizeMB is number && data.maxPhotoSizeMB >= 1 && data.maxPhotoSizeMB <= 20))
+        && (!('maxModelSizeMB' in data) || (data.maxModelSizeMB is number && data.maxModelSizeMB >= 1 && data.maxModelSizeMB <= 50))
+        && (!('announcement' in data) || (data.announcement is string && data.announcement.size() <= 300))
+        && (!('defaultImportBatchSize' in data) || (data.defaultImportBatchSize is number && data.defaultImportBatchSize >= 1 && data.defaultImportBatchSize <= 200))
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 160))
+        && data.updatedAt == request.time;
+    }
+
+    // Verified Flower Encyclopedia (public read, admin write)
+    match /flowers/{flowerId} {
+      allow get: if isValidId(flowerId);
+      allow list: if resource.data.commonName is string;
+      allow create: if isAdmin() && isValidId(flowerId) && isValidFlower(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(flowerId) && isValidFlower(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(flowerId);
+    }
+
+    // Community Submissions (owner/admin read, verified non-suspended create, owner edit pending/corrections, admin moderate)
+    match /submissions/{submissionId} {
+      allow get: if isValidId(submissionId) && (isAdmin() || (isSignedIn() && existing().submittedBy == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.submittedBy == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isNotSuspended()
+        && isValidId(submissionId)
+        && isValidSubmission(incoming())
+        && incoming().submittedBy == request.auth.uid
+        && incoming().status == 'pending'
+        && !('reviewedBy' in incoming())
+        && !('reviewNotes' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(submissionId)
+        && isValidSubmission(incoming())
+        && incoming().submittedBy == existing().submittedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewNotes', 'reviewedBy', 'updatedAt']) && incoming().reviewedBy == request.auth.uid) ||
+          (isNotSuspended()
+            && existing().submittedBy == request.auth.uid
+            && existing().status in ['pending', 'needs_correction']
+            && incoming().status == 'pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'commonName', 'scientificName', 'family', 'description', 'country',
+              'region', 'climate', 'color', 'flowerType', 'locationName',
+              'imageUrl', 'model3DUrl', 'latitude', 'longitude', 'status', 'updatedAt'
+            ]))
+        );
+      allow delete: if isValidId(submissionId) && (
+        isAdmin() ||
+        (isVerifiedUser() && existing().submittedBy == request.auth.uid && existing().status in ['pending', 'needs_correction'])
+      );
+    }
+
+    // User Profiles (PII strictly restricted to owner or admin; role self-escalation blocked)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().role == 'user'
+        && (!('status' in incoming()) || incoming().status == 'active')
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId)
+            && incoming().role == existing().role
+            && (!('status' in incoming()) || incoming().status == existing().get('status', 'active'))
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'bio', 'location', 'photoURL', 'lastLoginAt', 'updatedAt'
+            ])) ||
+          (isAdmin()
+            && incoming().role != 'admin'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Saved Favorites (strictly owner-scoped, non-suspended)
+    match /favorites/{favoriteId} {
+      allow get: if isValidId(favoriteId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isNotSuspended()
+        && isValidId(favoriteId)
+        && isValidFavorite(incoming())
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(favoriteId) && isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // Trusted Admin Registry (read-only from client)
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Immutable Administrative Audit Logs (admin read/create only, never update/delete)
+    match /auditLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) && isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+
+    // Collected Product Analytics Events (admin read only, validated create, immutable)
+    match /analyticsEvents/{eventId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(eventId) && isValidAnalyticsEvent(incoming());
+      allow update, delete: if false;
+    }
+
+    // Website Configuration Settings (public read of safe non-secret config, admin write)
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(settingId) && isValidSiteSetting(incoming());
+      allow delete: if false;
+    }
+  }
+}

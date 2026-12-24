@@ -1,0 +1,251 @@
+{
+  "entities": {
+    "Flower": {
+      "title": "Flower",
+      "description": "A verified botanical specimen record in the public Floraverse encyclopedia.",
+      "type": "object",
+      "properties": {
+        "commonName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "scientificName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "family": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "region": {
+          "type": "string",
+          "enum": ["East Asia", "South Asia", "Europe", "North America", "South America", "Africa", "Oceania"]
+        },
+        "climate": {
+          "type": "string",
+          "enum": ["Tropical", "Subtropical", "Temperate", "Mediterranean", "Alpine", "Arid"]
+        },
+        "color": {
+          "type": "string",
+          "enum": ["Pink", "Red", "Blue", "Yellow", "Orange", "Purple", "White"]
+        },
+        "flowerType": {
+          "type": "string",
+          "enum": ["Tree Blossom", "Shrub", "Aquatic", "Perennial", "Wildflower", "Bulb", "Orchid"]
+        },
+        "bloomSeason": { "type": "string", "minLength": 3, "maxLength": 60 },
+        "habitat": { "type": "string", "minLength": 5, "maxLength": 300 },
+        "conservationStatus": {
+          "type": "string",
+          "enum": ["Least Concern", "Near Threatened", "Vulnerable", "Endangered", "Cultivated"]
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["verified", "needs_review", "incomplete"]
+        },
+        "imageUrl": { "type": "string", "maxLength": 1000, "pattern": "^(https://|/src/assets/)" },
+        "model3DUrl": { "type": "string", "maxLength": 1000, "pattern": "^https://" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "commonName",
+        "scientificName",
+        "family",
+        "description",
+        "country",
+        "region",
+        "climate",
+        "color",
+        "flowerType",
+        "bloomSeason",
+        "habitat",
+        "conservationStatus",
+        "imageUrl",
+        "latitude",
+        "longitude",
+        "createdBy",
+        "createdAt"
+      ]
+    },
+    "Submission": {
+      "title": "Submission",
+      "description": "A community-submitted flower sighting awaiting moderator review.",
+      "type": "object",
+      "properties": {
+        "commonName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "scientificName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "family": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 1500 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "region": {
+          "type": "string",
+          "enum": ["East Asia", "South Asia", "Europe", "North America", "South America", "Africa", "Oceania"]
+        },
+        "climate": {
+          "type": "string",
+          "enum": ["Tropical", "Subtropical", "Temperate", "Mediterranean", "Alpine", "Arid"]
+        },
+        "color": {
+          "type": "string",
+          "enum": ["Pink", "Red", "Blue", "Yellow", "Orange", "Purple", "White"]
+        },
+        "flowerType": {
+          "type": "string",
+          "enum": ["Tree Blossom", "Shrub", "Aquatic", "Perennial", "Wildflower", "Bulb", "Orchid"]
+        },
+        "locationName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "imageUrl": { "type": "string", "maxLength": 1000, "pattern": "^https://" },
+        "model3DUrl": { "type": "string", "maxLength": 1000, "pattern": "^https://" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "needs_correction", "approved", "rejected"] },
+        "submittedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "submitterName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "reviewNotes": { "type": "string", "maxLength": 500 },
+        "reviewedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "commonName",
+        "scientificName",
+        "family",
+        "description",
+        "country",
+        "region",
+        "climate",
+        "color",
+        "flowerType",
+        "locationName",
+        "imageUrl",
+        "latitude",
+        "longitude",
+        "status",
+        "submittedBy",
+        "submitterName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account metadata with PII isolated to owner and admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["user", "member", "admin"] },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "bio": { "type": "string", "maxLength": 400 },
+        "location": { "type": "string", "maxLength": 100 },
+        "photoURL": { "type": "string", "maxLength": 1000, "pattern": "^https://" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "lastLoginAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "Favorite": {
+      "title": "Favorite",
+      "description": "A user bookmark referencing a flower specimen ID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "flowerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "flowerId", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator marker document (read-only from client).",
+      "type": "object",
+      "properties": {
+        "active": { "type": "boolean" },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["active", "grantedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable record of administrative actions and moderation decisions.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "maxLength": 160 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "targetType": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "severity": { "type": "string", "enum": ["info", "warning", "security"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "action", "targetType", "targetId", "summary", "severity", "createdAt"]
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "Anonymized or aggregate product usage event for real analytics.",
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "type": "string",
+          "enum": ["flower_view", "search", "viewer_2d", "viewer_3d", "favorite", "login", "login_failed", "registration"]
+        },
+        "label": { "type": "string", "maxLength": 120 },
+        "country": { "type": "string", "maxLength": 80 },
+        "continent": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventType", "createdAt"]
+    },
+    "SiteSetting": {
+      "title": "SiteSetting",
+      "description": "Global website configuration, categories, and moderation settings.",
+      "type": "object",
+      "properties": {
+        "siteName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "requireEmailVerification": { "type": "boolean" },
+        "autoApproveSubmissions": { "type": "boolean" },
+        "allowUser3DUploads": { "type": "boolean" },
+        "maxPhotoSizeMB": { "type": "number" },
+        "maxModelSizeMB": { "type": "number" },
+        "announcement": { "type": "string", "maxLength": 300 },
+        "defaultImportBatchSize": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 160 }
+      },
+      "required": ["siteName", "requireEmailVerification", "autoApproveSubmissions", "allowUser3DUploads", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/flowers/{flowerId}": {
+      "schema": { "$ref": "#/entities/Flower" },
+      "description": "Publicly readable catalog of verified botanical species."
+    },
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/Submission" },
+      "description": "Community flower submissions with owner/admin visibility and moderation lifecycle."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles storing email PII, readable only by owner or admin."
+    },
+    "/favorites/{favoriteId}": {
+      "schema": { "$ref": "#/entities/Favorite" },
+      "description": "Saved flower bookmarks owned by individual users."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Server-managed administrator role registry."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable administrative audit logs (admin read/create only)."
+    },
+    "/analyticsEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/AnalyticsEvent" },
+      "description": "Real collected engagement events (admin read only)."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSetting" },
+      "description": "Website configuration and moderation settings."
+    }
+  }
+}
