@@ -14,12 +14,15 @@ verified scientific datasets.
 ![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)
 ![Three.js](https://img.shields.io/badge/Three.js-000000?style=for-the-badge&logo=three.js&logoColor=white)
 
+[![Live Demo](https://img.shields.io/badge/Live%20Website-floraverse--7j8o.onrender.com-1B5E45?style=for-the-badge)](https://floraverse-7j8o.onrender.com/)
+
 **Explore · Discover · Learn · Contribute**
 
+[Live Website](https://floraverse-7j8o.onrender.com/) •
 [Features](#-features) •
 [Gallery](#-website-gallery) •
 [Technology](#-technology-stack) •
-[Installation](#-installation) •
+[Installation](#-getting-started) •
 [Architecture](#-system-architecture)
 
 ---
@@ -76,32 +79,30 @@ A minimal botanical-inspired interface with elegant typography,
 soft natural colours, immersive floral visuals, and interactive
 experiences.
 
-<!-- Add your homepage screenshot below -->
-![Floraverse Homepage](docs/images/homepage.png)
+[![Floraverse Homepage](docs/images/homepage.png)](https://floraverse-7j8o.onrender.com/)
+
+**[Open Floraverse Homepage →](https://floraverse-7j8o.onrender.com/)**
 
 ### 🌸 Encyclopedia — Explore the floral world
 
 Discover flowering plants through advanced search, botanical
 information, and interactive filtering.
 
-<!-- Add your encyclopedia screenshot below -->
-![Flower Encyclopedia](docs/images/encyclopedia.png)
+[![Flower Encyclopedia](docs/images/encyclopedia.png)](https://floraverse-7j8o.onrender.com/encyclopedia)
 
 ### 🗺️ Atlas — Flowers across the world
 
 Explore the geographical distribution of flowering plants through
 an interactive botanical map.
 
-<!-- Add your atlas screenshot below -->
-![Floraverse Atlas](docs/images/atlas.png)
+[![Floraverse Atlas](docs/images/atlas.png)](https://floraverse-7j8o.onrender.com/atlas)
 
 ### 🪷 Interactive 3D Conservatory
 
 Experience flowers beyond traditional photographs with interactive
 3D botanical visualisations.
 
-<!-- Add your 3D viewer screenshot below -->
-![Interactive 3D Flower Viewer](docs/images/flower-3d.png)
+[![Interactive 3D Flower Viewer](docs/images/flower-3d.png)](https://floraverse-7j8o.onrender.com/species/nelumbo-nucifera)
 
 ### 🌙 Light and dark experiences
 
@@ -114,8 +115,7 @@ Enjoy a nature-inspired interface featuring:
 - Smooth animations
 - Responsive layouts
 
-<!-- Add your dark mode screenshot below -->
-![Floraverse Dark Mode](docs/images/dark-mode.png)
+[![Floraverse Dark Mode](docs/images/dark-mode.png)](https://floraverse-7j8o.onrender.com/)
 
 ---
 
