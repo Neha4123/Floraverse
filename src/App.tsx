@@ -491,6 +491,7 @@ export default function App() {
           {route === 'submit' && (
             <SubmitFlowerView
               user={user}
+              theme={theme}
               onOpenAuth={() => setAuthModalOpen(true)}
               onSubmissionCreated={handleSubmissionCreated}
               mySubmissions={mySubmissions}
@@ -510,6 +511,7 @@ export default function App() {
           {route === 'profile' && (
             <ProfileView
               user={user}
+              theme={theme}
               isAdmin={adminAccess.allowed}
               favorites={favorites}
               mySubmissions={mySubmissions}

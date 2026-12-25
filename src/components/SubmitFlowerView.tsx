@@ -1,6 +1,6 @@
-import { ChangeEvent, FormEvent, useRef, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
-import { AlertCircle, Check, ImagePlus, Loader2, Upload } from 'lucide-react';
+import { AlertCircle, Box, Check, ImagePlus, Loader2, Upload } from 'lucide-react';
 import {
   CLIMATES,
   COLORS,
@@ -16,9 +16,16 @@ import {
   SubmissionDraftInput,
   validateSubmissionDraft,
 } from '../utils/validation';
+import {
+  analyzeImageUrlSafe,
+  analyzeUploadedImageFile,
+  type ExtractedPhotoPalette,
+} from '../three/photoTo3D';
+import { Flower3DViewer } from './Flower3DViewer';
 
 interface SubmitFlowerViewProps {
   user: User | null;
+  theme?: 'light' | 'dark';
   onOpenAuth: () => void;
   onSubmissionCreated: (submission: FlowerSubmission) => void;
   mySubmissions: FlowerSubmission[];
@@ -99,6 +106,7 @@ const FIELD_LABELS: Record<string, string> = {
 
 export function SubmitFlowerView({
   user,
+  theme = 'light',
   onOpenAuth,
   onSubmissionCreated,
   mySubmissions,
@@ -108,6 +116,9 @@ export function SubmitFlowerView({
   const [file, setFile] = useState<File | null>(null);
   const [modelFile, setModelFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>('');
+  const [extractedPalette, setExtractedPalette] = useState<ExtractedPhotoPalette | null>(null);
+  const [analyzingPhoto, setAnalyzingPhoto] = useState(false);
+  const [expanded3DSubId, setExpanded3DSubId] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [validationSummary, setValidationSummary] = useState<string>('');
   const [submitError, setSubmitError] = useState<string>('');
@@ -116,6 +127,35 @@ export function SubmitFlowerView({
   const [successMessage, setSuccessMessage] = useState('');
   const submissionsRef = useRef<HTMLElement | null>(null);
   const statusRef = useRef<HTMLDivElement | null>(null);
+
+  // Extract floral colours safely when a user pastes an https:// image URL (no local file)
+  useEffect(() => {
+    if (file) return;
+    const url = draft.imageUrl.trim();
+    if (!url.startsWith('https://')) {
+      setExtractedPalette(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      setAnalyzingPhoto(true);
+      void analyzeImageUrlSafe(url, true)
+        .then((palette) => {
+          if (cancelled) return;
+          setExtractedPalette(palette);
+          if (palette) {
+            setDraft((prev) => ({ ...prev, color: palette.nearestColorName }));
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setAnalyzingPhoto(false);
+        });
+    }, 400);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [draft.imageUrl, file]);
 
   const handleField = (key: keyof SubmissionDraftInput, value: string) => {
     setDraft((prev) => ({ ...prev, [key]: value }));
@@ -139,7 +179,8 @@ export function SubmitFlowerView({
     }
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setFile(picked);
-    setPreviewUrl(URL.createObjectURL(picked));
+    const localUrl = URL.createObjectURL(picked);
+    setPreviewUrl(localUrl);
     setDraft((prev) => ({ ...prev, hasLocalFile: true }));
     setValidationSummary('');
     setErrors((prev) => {
@@ -147,6 +188,17 @@ export function SubmitFlowerView({
       delete next.imageUrl;
       return next;
     });
+    setAnalyzingPhoto(true);
+    void analyzeUploadedImageFile(picked)
+      .then((palette) => {
+        setExtractedPalette(palette);
+        if (palette) {
+          setDraft((prev) => ({ ...prev, color: palette.nearestColorName }));
+        }
+      })
+      .finally(() => {
+        setAnalyzingPhoto(false);
+      });
   };
 
   const handleModelFileChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -252,6 +304,8 @@ export function SubmitFlowerView({
       setDraft(INITIAL_DRAFT);
       setFile(null);
       setModelFile(null);
+      setExtractedPalette(null);
+      setExpanded3DSubId(id);
       if (previewUrl) {
         URL.revokeObjectURL(previewUrl);
         setPreviewUrl('');
@@ -554,74 +608,150 @@ export function SubmitFlowerView({
         </div>
 
         {/* Image Upload or URL */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 border-t border-[#e4dfd6] dark:border-[#28302b] pt-6">
-          <div className="space-y-3">
-            <label htmlFor="sub-file" className="block text-xs font-medium text-[#1a1d1b] dark:text-[#f1efe9]">
-              Upload specimen photograph (JPEG, PNG, WebP · max 5 MB)
-            </label>
-            <label
-              htmlFor="sub-file"
-              className="flex items-center justify-center gap-2 border border-dashed border-[#bfb8ac] dark:border-[#3c4640] bg-white dark:bg-[#161b18] py-8 px-4 text-sm text-[#4c534f] dark:text-[#c2c8c3] hover:border-[#1f4e3d] dark:hover:border-[#79b89f] cursor-pointer transition-colors"
-            >
-              <Upload className="w-4 h-4" />
-              <span>{file ? file.name : 'Choose photograph'}</span>
-            </label>
-            <input
-              id="sub-file"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={handleFileChange}
-              className="sr-only"
-            />
-            <div className="space-y-1.5 pt-2">
-              <label htmlFor="sub-url" className="block text-xs text-[#68706b] dark:text-[#939d97]">
-                Or paste an https:// image URL
+        <div className="space-y-6 border-t border-[#e4dfd6] dark:border-[#28302b] pt-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-3">
+              <label htmlFor="sub-file" className="block text-xs font-medium text-[#1a1d1b] dark:text-[#f1efe9]">
+                Upload specimen photograph (JPEG, PNG, WebP · max 5 MB)
+              </label>
+              <label
+                htmlFor="sub-file"
+                className="flex items-center justify-center gap-2 border border-dashed border-[#bfb8ac] dark:border-[#3c4640] bg-white dark:bg-[#161b18] py-8 px-4 text-sm text-[#4c534f] dark:text-[#c2c8c3] hover:border-[#1f4e3d] dark:hover:border-[#79b89f] cursor-pointer transition-colors"
+              >
+                <Upload className="w-4 h-4" />
+                <span>{file ? file.name : 'Choose photograph'}</span>
               </label>
               <input
-                id="sub-url"
-                type="url"
-                value={draft.imageUrl}
-                onChange={(e) => handleField('imageUrl', e.target.value)}
-                placeholder="https://..."
-                className="w-full h-10 px-3 text-sm bg-white dark:bg-[#161b18] border border-[#e4dfd6] dark:border-[#28302b] text-[#1a1d1b] dark:text-[#f1efe9]"
-              />
-            </div>
-            {errors.imageUrl && <p className="text-xs text-[#a32e27] dark:text-[#f0a59f]">{errors.imageUrl}</p>}
-            <div className="space-y-1.5 pt-2 border-t border-[#e4dfd6] dark:border-[#28302b]">
-              <label htmlFor="sub-model3d" className="block text-xs text-[#68706b] dark:text-[#939d97]">
-                Optional 3D model (.glb or .gltf · max 25 MB)
-              </label>
-              <input
-                id="sub-model3d"
+                id="sub-file"
                 type="file"
-                accept=".glb,.gltf"
-                onChange={handleModelFileChange}
-                className="block w-full text-xs text-[#4c534f] dark:text-[#c2c8c3] file:mr-3 file:py-1.5 file:px-3 file:border file:border-[#e4dfd6] dark:file:border-[#28302b] file:bg-white dark:file:bg-[#161b18] file:text-xs"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleFileChange}
+                className="sr-only"
               />
-              {modelFile && (
-                <p className="text-[11px] text-[#1f4e3d] dark:text-[#79b89f]">
-                  Attached 3D model: {modelFile.name}
-                </p>
-              )}
-              {errors.model3D && <p className="text-xs text-[#a32e27] dark:text-[#f0a59f]">{errors.model3D}</p>}
+              <div className="space-y-1.5 pt-2">
+                <label htmlFor="sub-url" className="block text-xs text-[#68706b] dark:text-[#939d97]">
+                  Or paste an https:// image URL
+                </label>
+                <input
+                  id="sub-url"
+                  type="url"
+                  value={draft.imageUrl}
+                  onChange={(e) => handleField('imageUrl', e.target.value)}
+                  placeholder="https://..."
+                  className="w-full h-10 px-3 text-sm bg-white dark:bg-[#161b18] border border-[#e4dfd6] dark:border-[#28302b] text-[#1a1d1b] dark:text-[#f1efe9]"
+                />
+              </div>
+              {errors.imageUrl && <p className="text-xs text-[#a32e27] dark:text-[#f0a59f]">{errors.imageUrl}</p>}
+              <div className="space-y-1.5 pt-2 border-t border-[#e4dfd6] dark:border-[#28302b]">
+                <label htmlFor="sub-model3d" className="block text-xs text-[#68706b] dark:text-[#939d97]">
+                  Optional 3D model (.glb or .gltf · max 25 MB)
+                </label>
+                <input
+                  id="sub-model3d"
+                  type="file"
+                  accept=".glb,.gltf"
+                  onChange={handleModelFileChange}
+                  className="block w-full text-xs text-[#4c534f] dark:text-[#c2c8c3] file:mr-3 file:py-1.5 file:px-3 file:border file:border-[#e4dfd6] dark:file:border-[#28302b] file:bg-white dark:file:bg-[#161b18] file:text-xs"
+                />
+                {modelFile && (
+                  <p className="text-[11px] text-[#1f4e3d] dark:text-[#79b89f]">
+                    Attached 3D model: {modelFile.name}
+                  </p>
+                )}
+                {errors.model3D && <p className="text-xs text-[#a32e27] dark:text-[#f0a59f]">{errors.model3D}</p>}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <span className="block text-xs font-medium text-[#1a1d1b] dark:text-[#f1efe9]">
+                Photo preview
+              </span>
+              <div className="aspect-[4/3] w-full border border-[#e4dfd6] dark:border-[#28302b] bg-[#f2efe9] dark:bg-[#19201c] overflow-hidden flex items-center justify-center">
+                {previewUrl || draft.imageUrl.startsWith('https://') ? (
+                  <img
+                    src={previewUrl || draft.imageUrl}
+                    alt="Submission preview"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center gap-2 text-[#68706b] dark:text-[#939d97] text-xs">
+                    <ImagePlus className="w-6 h-6 stroke-[1.5]" />
+                    <span>Upload a flower photo to preview & convert to 3D</span>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="aspect-[4/3] w-full border border-[#e4dfd6] dark:border-[#28302b] bg-[#f2efe9] dark:bg-[#19201c] overflow-hidden flex items-center justify-center">
-            {previewUrl || draft.imageUrl.startsWith('https://') ? (
-              <img
-                src={previewUrl || draft.imageUrl}
-                alt="Submission preview"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <div className="flex flex-col items-center gap-2 text-[#68706b] dark:text-[#939d97] text-xs">
-                <ImagePlus className="w-6 h-6 stroke-[1.5]" />
-                <span>Photo preview</span>
+          {(previewUrl || draft.imageUrl.startsWith('https://') || draft.commonName.trim() || draft.scientificName.trim()) && (
+            <div className="space-y-2.5 pt-2" data-testid="upload-instant-3d-section">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#4c534f] dark:text-[#c2c8c3]">
+                <span className="inline-flex items-center gap-1.5 font-medium text-[#1a1d1b] dark:text-[#f1efe9]">
+                  <Box className="w-3.5 h-3.5 text-[#1f4e3d] dark:text-[#79b89f]" />
+                  Instant 3D model conversion
+                </span>
+                {analyzingPhoto ? (
+                  <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#68706b] dark:text-[#939d97]">
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    Extracting photo colours…
+                  </span>
+                ) : extractedPalette ? (
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[10px]">
+                    <span
+                      className="w-2.5 h-2.5 border border-black/15 dark:border-white/20"
+                      style={{ backgroundColor: extractedPalette.petalBase }}
+                      title={`Base ${extractedPalette.petalBase}`}
+                    />
+                    <span
+                      className="w-2.5 h-2.5 border border-black/15 dark:border-white/20"
+                      style={{ backgroundColor: extractedPalette.petalTip }}
+                      title={`Tip ${extractedPalette.petalTip}`}
+                    />
+                    <span
+                      className="w-2.5 h-2.5 border border-black/15 dark:border-white/20"
+                      style={{ backgroundColor: extractedPalette.centerColor }}
+                      title={`Center ${extractedPalette.centerColor}`}
+                    />
+                    <span className="text-[#1f4e3d] dark:text-[#79b89f]">
+                      Matched {extractedPalette.nearestColorName}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="font-mono text-[10px] text-[#68706b] dark:text-[#939d97]">
+                    Generated from form traits
+                  </span>
+                )}
               </div>
-            )}
-          </div>
+              <Flower3DViewer
+                variant="detail"
+                theme={theme}
+                customPalette={extractedPalette}
+                flower={{
+                  id: `upload-preview-${(draft.scientificName || draft.commonName || 'draft').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+                  accessionNumber: 'LIVE 3D',
+                  commonName: draft.commonName.trim() || 'Uploaded Flower',
+                  scientificName: draft.scientificName.trim() || 'Botanical upload',
+                  family: draft.family.trim() || 'Unknown',
+                  description: draft.description.trim(),
+                  country: draft.country.trim() || 'Global',
+                  region: draft.region as FlowerSubmission['region'],
+                  climate: draft.climate as FlowerSubmission['climate'],
+                  color: (extractedPalette?.nearestColorName || draft.color) as FlowerSubmission['color'],
+                  flowerType: draft.flowerType as FlowerSubmission['flowerType'],
+                  bloomSeason: 'Seasonal',
+                  bloomMonths: [],
+                  habitat: '',
+                  elevation: '',
+                  conservationStatus: 'Least Concern',
+                  culturalNote: '',
+                  imageUrl: previewUrl || (draft.imageUrl.startsWith('https://') ? draft.imageUrl : undefined),
+                  latitude: Number(draft.latitude) || 0,
+                  longitude: Number(draft.longitude) || 0,
+                }}
+              />
+            </div>
+          )}
         </div>
 
         <div className="pt-2 space-y-3">
@@ -717,12 +847,52 @@ export function SubmitFlowerView({
                           </div>
                         </div>
                       </div>
-                      <span
-                        className={`self-start sm:self-center text-[10px] font-mono uppercase tracking-wider px-2 py-1 ${badge.className}`}
-                      >
-                        {badge.label}
-                      </span>
+                      <div className="flex items-center gap-2 self-start sm:self-center">
+                        <button
+                          type="button"
+                          onClick={() => setExpanded3DSubId((cur) => (cur === item.id ? null : item.id))}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider border border-[#e4dfd6] dark:border-[#28302b] text-[#1f4e3d] dark:text-[#79b89f] hover:border-[#1f4e3d] dark:hover:border-[#79b89f] cursor-pointer"
+                        >
+                          <Box className="w-3 h-3" />
+                          {expanded3DSubId === item.id ? 'Hide 3D' : 'View 3D'}
+                        </button>
+                        <span
+                          className={`text-[10px] font-mono uppercase tracking-wider px-2 py-1 ${badge.className}`}
+                        >
+                          {badge.label}
+                        </span>
+                      </div>
                     </div>
+                    {expanded3DSubId === item.id && (
+                      <div className="pt-2">
+                        <Flower3DViewer
+                          variant="detail"
+                          theme={theme}
+                          flower={{
+                            id: item.id,
+                            accessionNumber: item.status === 'approved' ? 'APPROVED' : 'SUBMISSION',
+                            commonName: item.commonName,
+                            scientificName: item.scientificName,
+                            family: item.family,
+                            description: item.description,
+                            country: item.country,
+                            region: item.region,
+                            climate: item.climate,
+                            color: item.color,
+                            flowerType: item.flowerType,
+                            bloomSeason: 'Seasonal',
+                            bloomMonths: [],
+                            habitat: '',
+                            elevation: '',
+                            conservationStatus: 'Least Concern',
+                            culturalNote: '',
+                            imageUrl: item.imageUrl || undefined,
+                            latitude: item.latitude,
+                            longitude: item.longitude,
+                          }}
+                        />
+                      </div>
+                    )}
                     {item.reviewNotes && (
                       <div
                         className={`text-xs p-2.5 border ${

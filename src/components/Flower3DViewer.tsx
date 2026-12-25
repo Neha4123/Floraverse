@@ -15,6 +15,7 @@ import { FlowerSpecimen } from '../types/flower';
 import type { BotanicalSpecies } from '../types/botanical';
 import { getSpecies3DSpec, HERO_SPECIES_IDS, Species3DSpec } from '../three/flowerSpecs';
 import { resolveDynamicFlower3D } from '../three/dynamicFlowerProfile';
+import type { ExtractedPhotoPalette } from '../three/photoTo3D';
 import { detectSoftwareGl, detectWebGLSupport } from '../utils/webgl';
 import { FlowerImage } from './FlowerImage';
 
@@ -25,6 +26,7 @@ interface Flower3DViewerProps {
   theme: 'light' | 'dark';
   flower?: FlowerSpecimen;
   botanicalSpecies?: BotanicalSpecies;
+  customPalette?: ExtractedPhotoPalette | null;
   allFlowers?: FlowerSpecimen[];
   initialSpeciesId?: string;
 }
@@ -49,6 +51,7 @@ export function Flower3DViewer({
   theme,
   flower,
   botanicalSpecies,
+  customPalette = null,
   allFlowers = [],
   initialSpeciesId,
 }: Flower3DViewerProps) {
@@ -78,7 +81,10 @@ export function Flower3DViewer({
 
   const activeSpec: Species3DSpec = useMemo(() => {
     if (!isHero && botanicalSpecies) {
-      return resolveDynamicFlower3D(botanicalSpecies).spec;
+      return resolveDynamicFlower3D({
+        ...botanicalSpecies,
+        customPalette,
+      }).spec;
     }
     if (!isHero && flower) {
       return resolveDynamicFlower3D({
@@ -91,6 +97,7 @@ export function Flower3DViewer({
         country: flower.country,
         climate: flower.climate,
         color: flower.color,
+        customPalette,
       }).spec;
     }
     return {
@@ -98,7 +105,7 @@ export function Flower3DViewer({
       isApproximation: false,
       sourceLabel: 'Curated 3D model',
     };
-  }, [isHero, botanicalSpecies, flower, selectedSpeciesId]);
+  }, [isHero, botanicalSpecies, flower, customPalette, selectedSpeciesId]);
 
   const fallbackFlower: FlowerSpecimen | undefined = useMemo(() => {
     if (!isHero && botanicalSpecies) {

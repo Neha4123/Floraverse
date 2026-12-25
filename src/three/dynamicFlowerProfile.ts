@@ -1,4 +1,5 @@
 import { SPECIES_3D_SPECS, type Species3DSpec } from './flowerSpecs';
+import type { ExtractedPhotoPalette } from './photoTo3D';
 
 export type DynamicArchetype =
   | 'daisy'
@@ -67,6 +68,7 @@ export interface Botanical3DInput {
   continent?: string | null;
   climate?: string | null;
   color?: string | null;
+  customPalette?: ExtractedPhotoPalette | null;
   model3D?: {
     available?: boolean;
     assetType?: 'procedural' | 'glb' | 'gltf' | null;
@@ -1734,6 +1736,9 @@ function computeCacheKey(input: Botanical3DInput): string {
     input.color || '',
     input.continent || '',
     input.country || '',
+    input.customPalette
+      ? `${input.customPalette.petalBase}:${input.customPalette.petalTip}:${input.customPalette.centerColor}`
+      : '',
     (input.description || '').slice(0, 120),
   ].join('|');
 }
@@ -1803,10 +1808,23 @@ export function resolveDynamicFlower3D(input: Botanical3DInput): ResolvedFlower3
     rule = FAMILY_RULES[ORDER_FALLBACK_FAMILY[orderLower]];
   }
 
-  const colorCue = extractBotanicalColorCue(input);
+  const colorCue = input.customPalette
+    ? input.customPalette.nearestColorName.toLowerCase()
+    : extractBotanicalColorCue(input);
   const paletteKey =
     colorCue || rule.preferredPalettes[Math.floor(rng() * rule.preferredPalettes.length)] || 'pink';
-  const palette = PALETTES[paletteKey] || PALETTES.pink;
+  const basePalette = PALETTES[paletteKey] || PALETTES.pink;
+  const palette: ColorPalette = input.customPalette
+    ? {
+        name: input.customPalette.nearestColorName.toLowerCase(),
+        base: input.customPalette.petalBase,
+        tip: input.customPalette.petalTip,
+        vein: input.customPalette.petalVein,
+        sheen: input.customPalette.sheenColor,
+        center: input.customPalette.centerColor,
+        centerAccent: input.customPalette.centerAccentColor,
+      }
+    : basePalette;
 
   const stemHeight = Number(rangeFloat(rng, rule.stemHeight[0], rule.stemHeight[1]).toFixed(2));
   const petalCount = rangeInt(rng, rule.petalCount[0], rule.petalCount[1]);
@@ -1856,7 +1874,11 @@ export function resolveDynamicFlower3D(input: Botanical3DInput): ResolvedFlower3
   const { cameraPos, target } = getCameraForArchetype(dynamicParams.archetype, stemHeight);
 
   let approximationBasis: string;
-  if (matchedFamily && colorCue) {
+  if (input.customPalette && matchedFamily) {
+    approximationBasis = `Instant 3D approximation from uploaded photo palette & ${matchedFamily} morphology`;
+  } else if (input.customPalette) {
+    approximationBasis = 'Instant 3D approximation from uploaded photo palette';
+  } else if (matchedFamily && colorCue) {
     approximationBasis = `Procedural approximation from ${matchedFamily} morphology & ${colorCue} colour cue`;
   } else if (matchedFamily) {
     approximationBasis = `Procedural approximation from ${matchedFamily} floral morphology (palette estimated)`;

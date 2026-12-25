@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   Bookmark,
+  Box,
   CheckCircle2,
   KeyRound,
   Loader2,
@@ -9,6 +10,7 @@ import {
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
+import { Flower3DViewer } from './Flower3DViewer';
 import type { FlowerSubmission, SubmissionStatus, UserProfileRecord } from '../types/flower';
 import {
   deleteMyPendingSubmission,
@@ -50,6 +52,7 @@ const STATUS_BADGE_MAP: Record<SubmissionStatus, { label: string; className: str
 
 interface ProfileViewProps {
   user: User | null;
+  theme?: 'light' | 'dark';
   isAdmin: boolean;
   favorites: string[];
   mySubmissions: FlowerSubmission[];
@@ -63,6 +66,7 @@ interface ProfileViewProps {
 
 export function ProfileView({
   user,
+  theme = 'light',
   isAdmin,
   favorites,
   mySubmissions,
@@ -97,6 +101,7 @@ export function ProfileView({
   });
   const [editError, setEditError] = useState('');
   const [resubmitting, setResubmitting] = useState(false);
+  const [expanded3DSubId, setExpanded3DSubId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -521,10 +526,50 @@ export function ProfileView({
                         </div>
                       </div>
                     </div>
-                    <span className={`font-mono uppercase tracking-wider text-[10px] px-2 py-1 ${badge.className}`}>
-                      {badge.label}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setExpanded3DSubId((cur) => (cur === sub.id ? null : sub.id))}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider border border-[#e4dfd6] dark:border-[#28302b] text-[#1f4e3d] dark:text-[#79b89f] hover:border-[#1f4e3d] dark:hover:border-[#79b89f] cursor-pointer"
+                      >
+                        <Box className="w-3 h-3" />
+                        {expanded3DSubId === sub.id ? 'Hide 3D' : 'View 3D'}
+                      </button>
+                      <span className={`font-mono uppercase tracking-wider text-[10px] px-2 py-1 ${badge.className}`}>
+                        {badge.label}
+                      </span>
+                    </div>
                   </div>
+                  {expanded3DSubId === sub.id && (
+                    <div className="pt-2">
+                      <Flower3DViewer
+                        variant="detail"
+                        theme={theme}
+                        flower={{
+                          id: sub.id,
+                          accessionNumber: sub.status === 'approved' ? 'APPROVED' : 'SUBMISSION',
+                          commonName: sub.commonName,
+                          scientificName: sub.scientificName,
+                          family: sub.family,
+                          description: sub.description,
+                          country: sub.country,
+                          region: sub.region,
+                          climate: sub.climate,
+                          color: sub.color,
+                          flowerType: sub.flowerType,
+                          bloomSeason: 'Seasonal',
+                          bloomMonths: [],
+                          habitat: '',
+                          elevation: '',
+                          conservationStatus: 'Least Concern',
+                          culturalNote: '',
+                          imageUrl: sub.imageUrl || undefined,
+                          latitude: sub.latitude,
+                          longitude: sub.longitude,
+                        }}
+                      />
+                    </div>
+                  )}
                   {sub.reviewNotes && (
                     <p
                       className={`p-2.5 border ${

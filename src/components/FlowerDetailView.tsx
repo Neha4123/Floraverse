@@ -33,7 +33,7 @@ export function FlowerDetailView({
   const [related, setRelated] = useState<BotanicalSpecies[]>([]);
   const [loading, setLoading] = useState(!initialSpecies || initialSpecies.id !== speciesId);
   const [error, setError] = useState('');
-  const [viewMode, setViewMode] = useState<ViewMode>('2d');
+  const [viewMode, setViewMode] = useState<ViewMode>('3d');
   const [occurrences, setOccurrences] = useState<LiveOccurrenceSummary | null>(null);
   const [occLoading, setOccLoading] = useState(false);
   const [occError, setOccError] = useState('');
@@ -47,10 +47,7 @@ export function FlowerDetailView({
         if (cancelled) return;
         setSpecies(res.item);
         setRelated(res.related);
-        const hasDedicatedModel = Boolean(
-          (res.item.model3D.available && res.item.model3D.assetId) || SPECIES_3D_SPECS[res.item.id]
-        );
-        setViewMode(hasDedicatedModel || !res.item.photo ? '3d' : '2d');
+        setViewMode('3d');
         trackAnalyticsEvent({
           eventType: 'flower_view',
           label: res.item.commonName || res.item.scientificName,
