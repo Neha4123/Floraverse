@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Species3DSpec } from './flowerSpecs';
+import { buildDynamicFlowerRig } from './buildDynamicFlower';
 
 export interface BuiltFlowerRig {
   root: THREE.Group;
@@ -84,10 +85,10 @@ function buildCuppedPetalGeometry(
   curlOut: number,
   ruffle: number,
   pointedness = 1.15,
-  notchTip = false
+  notchTip = false,
+  segU = 10,
+  segV = 14
 ): THREE.BufferGeometry {
-  const segU = 10;
-  const segV = 14;
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
@@ -192,6 +193,20 @@ export function buildSpeciesRig(spec: Species3DSpec): BuiltFlowerRig {
 
   const bump = createBumpTexture();
   disposables.push(bump);
+
+  if (spec.kind === 'dynamic' && spec.dynamicParams) {
+    const dynamicRig = buildDynamicFlowerRig(spec, spec.dynamicParams, {
+      bump,
+      addPlinthAndShadow,
+      buildCuppedPetalGeometry,
+      makePetalMaterial,
+    });
+    return {
+      root: dynamicRig.root,
+      bloomParts: dynamicRig.bloomParts,
+      disposables: [bump, ...dynamicRig.disposables],
+    };
+  }
 
   const stemMat = new THREE.MeshStandardMaterial({ color: '#3f6348', roughness: 0.82, metalness: 0.02 });
   const leafMat = new THREE.MeshStandardMaterial({

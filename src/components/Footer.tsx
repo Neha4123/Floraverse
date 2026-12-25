@@ -1,4 +1,5 @@
 import { AppRoute } from '../types/flower';
+import { FlowerLogo } from './FlowerLogo';
 
 interface FooterProps {
   onNavigate: (route: AppRoute) => void;
@@ -10,9 +11,14 @@ export function Footer({ onNavigate, isAdmin = false }: FooterProps) {
     <footer className="border-t border-[#e4dfd6] dark:border-[#28302b] bg-[#f5f2ec] dark:bg-[#121714] mt-20">
       <div className="max-w-[1280px] mx-auto px-5 sm:px-8 py-12 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-8">
         <div className="space-y-1.5">
-          <div className="font-serif text-xl font-semibold text-[#1a1d1b] dark:text-[#f1efe9]">
-            Floraverse
-          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('home')}
+            className="inline-flex items-center gap-2 font-serif text-xl font-semibold text-[#1a1d1b] dark:text-[#f1efe9] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1f4e3d]"
+          >
+            <FlowerLogo size={22} />
+            <span>Floraverse</span>
+          </button>
           <p className="text-xs text-[#68706b] dark:text-[#939d97] max-w-sm">
             An archival botanical encyclopedia and interactive world atlas for documenting global flora.
           </p>

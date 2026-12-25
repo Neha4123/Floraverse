@@ -1,4 +1,5 @@
 import { Component, ErrorInfo, ReactNode } from 'react';
+import { FlowerLogo } from './FlowerLogo';
 
 interface Props {
   children: ReactNode;
@@ -31,6 +32,12 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <div className="min-h-screen flex items-center justify-center px-6 py-16 bg-[#faf8f4] dark:bg-[#0f1311] text-[#1a1d1b] dark:text-[#f1efe9]">
           <div className="max-w-md w-full border border-[#e4dfd6] dark:border-[#28302b] bg-white dark:bg-[#161b18] p-8 space-y-4">
+            <div className="inline-flex items-center gap-2">
+              <FlowerLogo size={24} />
+              <span className="font-serif text-lg font-semibold tracking-tight text-[#1a1d1b] dark:text-[#f1efe9]">
+                Floraverse
+              </span>
+            </div>
             <h1 className="font-serif text-2xl font-medium">Something interrupted the archive</h1>
             <p className="text-sm text-[#4c534f] dark:text-[#c2c8c3] leading-relaxed">
               {this.state.message}

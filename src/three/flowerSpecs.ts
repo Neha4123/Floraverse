@@ -1,3 +1,5 @@
+import type { DynamicFlowerParams } from './dynamicFlowerProfile';
+
 export type Species3DKind =
   | 'lotus'
   | 'poppy'
@@ -10,7 +12,8 @@ export type Species3DKind =
   | 'strelitzia'
   | 'waratah'
   | 'puya'
-  | 'blueLotus';
+  | 'blueLotus'
+  | 'dynamic';
 
 export interface Species3DSpec {
   id: string;
@@ -26,6 +29,10 @@ export interface Species3DSpec {
   cameraPos: [number, number, number];
   target: [number, number, number];
   defaultBloom: number;
+  isApproximation?: boolean;
+  sourceLabel?: string;
+  approximationBasis?: string;
+  dynamicParams?: DynamicFlowerParams;
 }
 
 export const SPECIES_3D_SPECS: Record<string, Species3DSpec> = {

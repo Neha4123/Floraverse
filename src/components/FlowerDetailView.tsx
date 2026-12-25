@@ -3,6 +3,7 @@ import { ArrowLeft, Bookmark, Box, Columns2, ExternalLink, Image as ImageIcon, L
 import type { BotanicalSpecies, LiveOccurrenceSummary } from '../types/botanical';
 import { fetchSpeciesDetail, fetchSpeciesOccurrences, trackAnalyticsEvent } from '../lib/botanicalApi';
 import { formatCoordinates } from '../utils/catalog';
+import { SPECIES_3D_SPECS } from '../three/flowerSpecs';
 import { SpeciesPhoto } from './SpeciesPhoto';
 import { Flower3DViewer } from './Flower3DViewer';
 import { TiltFlowerCard } from './TiltFlowerCard';
@@ -46,7 +47,10 @@ export function FlowerDetailView({
         if (cancelled) return;
         setSpecies(res.item);
         setRelated(res.related);
-        setViewMode(res.item.model3D.available ? '3d' : '2d');
+        const hasDedicatedModel = Boolean(
+          (res.item.model3D.available && res.item.model3D.assetId) || SPECIES_3D_SPECS[res.item.id]
+        );
+        setViewMode(hasDedicatedModel || !res.item.photo ? '3d' : '2d');
         trackAnalyticsEvent({
           eventType: 'flower_view',
           label: res.item.commonName || res.item.scientificName,
@@ -120,54 +124,18 @@ export function FlowerDetailView({
     );
   }
 
-  const has3D = Boolean(species.model3D.available && species.model3D.assetId);
+  const hasCurated3D = Boolean(
+    (species.model3D.available && species.model3D.assetId) || SPECIES_3D_SPECS[species.id]
+  );
   const title = species.commonName || species.scientificName;
 
-  const render3DPanel = () => {
-    if (!has3D) {
-      return (
-        <div className="aspect-[4/3] w-full border border-[#e4dfd6] dark:border-[#28302b] bg-[#f2eee7] dark:bg-[#141a17] flex flex-col items-center justify-center p-8 text-center space-y-2">
-          <Box className="w-7 h-7 text-[#68706b] dark:text-[#939d97] opacity-60" aria-hidden="true" />
-          <p className="font-serif text-base text-[#1a1d1b] dark:text-[#f1efe9]">
-            No verified 3D model available yet
-          </p>
-          <p className="text-xs text-[#68706b] dark:text-[#939d97] max-w-xs leading-relaxed">
-            Floraverse only attaches 3D models that are explicitly matched to a species record. Administrators can assign or manage an optional model in the curation dashboard.
-          </p>
-        </div>
-      );
-    }
-
-    return (
-      <Flower3DViewer
-        variant="detail"
-        theme={theme}
-        initialSpeciesId={species.model3D.assetId || species.id}
-        flower={{
-          id: species.model3D.assetId || species.id,
-          accessionNumber: species.wfoId,
-          commonName: title,
-          scientificName: species.scientificName,
-          family: species.family,
-          description: species.description || '',
-          country: species.country,
-          region: 'Africa',
-          climate: 'Temperate',
-          color: 'Pink',
-          flowerType: 'Perennial',
-          bloomSeason: 'Seasonal',
-          bloomMonths: [],
-          habitat: '',
-          elevation: '',
-          conservationStatus: 'Least Concern',
-          culturalNote: '',
-          imageUrl: species.photo?.url,
-          latitude: species.latitude ?? 0,
-          longitude: species.longitude ?? 0,
-        }}
-      />
-    );
-  };
+  const render3DPanel = () => (
+    <Flower3DViewer
+      variant="detail"
+      theme={theme}
+      botanicalSpecies={species}
+    />
+  );
 
   const render2DPanel = () => (
     <div className="aspect-[4/3] w-full border border-[#e4dfd6] dark:border-[#28302b] overflow-hidden">
@@ -314,7 +282,7 @@ export function FlowerDetailView({
               ['Genus', species.genus],
               ['Primary country', species.country],
               ['Continent', species.continent],
-              ['3D model status', has3D ? `Available (${species.model3D.assetType})` : 'Not yet assigned'],
+              ['3D model status', hasCurated3D ? `Curated 3D (${species.model3D.assetType || 'procedural'})` : 'Procedural approximation (dynamic)'],
             ].map(([label, value]) => (
               <div
                 key={label}

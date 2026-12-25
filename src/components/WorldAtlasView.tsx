@@ -314,7 +314,7 @@ export function WorldAtlasView({
                 <div>
                   <div className="font-mono text-[10px] text-[#68706b] dark:text-[#939d97] tabular-nums">
                     {activeSpecies.wfoId} · {activeSpecies.continent}
-                    {activeSpecies.model3D.available ? ' · 3D available' : ''}
+                    {activeSpecies.model3D.available ? ' · Curated 3D' : ''}
                   </div>
                   <h2 className="font-serif text-xl font-medium text-[#1a1d1b] dark:text-[#f1efe9] mt-1">
                     {activeSpecies.commonName || activeSpecies.scientificName}

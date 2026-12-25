@@ -9,6 +9,7 @@ import {
 } from '../lib/firebase';
 import { trackAnalyticsEvent } from '../lib/botanicalApi';
 import { evaluatePasswordStrength } from '../utils/validation';
+import { FlowerLogo } from './FlowerLogo';
 
 interface AuthModalProps {
   open: boolean;
@@ -169,6 +170,12 @@ export function AuthModal({
       )}
 
       <div className="space-y-1.5">
+        <div className="inline-flex items-center gap-2 pb-1">
+          <FlowerLogo size={24} />
+          <span className="font-serif text-base font-semibold tracking-tight text-[#1a1d1b] dark:text-[#f1efe9]">
+            Floraverse
+          </span>
+        </div>
         {inlinePage ? (
           <h1
             id="auth-modal-title"

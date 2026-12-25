@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { User } from 'firebase/auth';
 import { LogOut, Menu, Moon, Sun, X } from 'lucide-react';
 import { AppRoute } from '../types/flower';
+import { FlowerLogo } from './FlowerLogo';
 
 interface HeaderProps {
   route: AppRoute;
@@ -44,13 +45,14 @@ export function Header({
   return (
     <header className="sticky top-0 z-40 border-b border-[#e4dfd6] dark:border-[#28302b] bg-[#faf8f4]/96 dark:bg-[#0f1311]/96">
       <div className="max-w-[1280px] mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-8">
-        {/* Zone 1: Single wordmark text element */}
+        {/* Zone 1: Brand mark and wordmark */}
         <button
           type="button"
           onClick={() => handleNav('home')}
-          className="font-serif text-xl sm:text-2xl font-semibold tracking-tight text-[#1a1d1b] dark:text-[#f1efe9] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1f4e3d]"
+          className="inline-flex items-center gap-2 font-serif text-xl sm:text-2xl font-semibold tracking-tight text-[#1a1d1b] dark:text-[#f1efe9] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1f4e3d]"
         >
-          Floraverse
+          <FlowerLogo size={24} className="w-[22px] h-[22px] sm:w-6 sm:h-6" />
+          <span>Floraverse</span>
         </button>
 
         {/* Zone 2: Concise single-line text nav links */}

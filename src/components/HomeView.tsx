@@ -6,6 +6,7 @@ import { fetchBotanicalStats, fetchSpeciesPage } from '../lib/botanicalApi';
 import { SpeciesPhoto } from './SpeciesPhoto';
 import { Flower3DViewer } from './Flower3DViewer';
 import { TiltFlowerCard } from './TiltFlowerCard';
+import { FlowerLogo } from './FlowerLogo';
 
 interface HomeViewProps {
   theme: 'light' | 'dark';
@@ -66,8 +67,9 @@ export function HomeView({
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
         <div className="lg:col-span-5 flex flex-col justify-between py-1 sm:py-2 space-y-7 sm:space-y-10">
           <div className="space-y-6">
-            <p className="text-xs font-mono tracking-widest uppercase text-[#68706b] dark:text-[#939d97]">
-              World Flora Online · GBIF Atlas
+            <p className="inline-flex items-start sm:items-center gap-2 text-xs font-mono tracking-widest uppercase text-[#68706b] dark:text-[#939d97] leading-relaxed">
+              <FlowerLogo size={16} className="mt-[2px] sm:mt-0" />
+              <span>Floraverse · World Flora Online · GBIF Atlas</span>
             </p>
             <h1 className="font-serif text-[clamp(2.35rem,4.2vw,3.85rem)] font-medium leading-[1.08] tracking-tight text-[#1a1d1b] dark:text-[#f1efe9]">
               Discover the living flora of every latitude
@@ -193,7 +195,7 @@ export function HomeView({
                   </p>
                   <p className="text-xs text-[#68706b] dark:text-[#939d97] pt-0.5 truncate">
                     {sp.country} · {sp.continent}
-                    {sp.model3D.available ? ' · 3D model' : ''}
+                    {sp.model3D.available ? ' · Curated 3D' : ''}
                   </p>
                 </div>
               </button>

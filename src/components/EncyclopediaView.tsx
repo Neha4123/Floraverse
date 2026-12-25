@@ -273,7 +273,7 @@ export function EncyclopediaView({
                 onChange={(e) => setHas3D(e.target.checked ? 'true' : 'all')}
                 className="accent-[#1f4e3d] dark:accent-[#79b89f]"
               />
-              Has 3D model
+              Curated 3D model
             </label>
             {activeFilterCount > 0 && (
               <button
@@ -371,7 +371,7 @@ export function EncyclopediaView({
                     </p>
                     <p className="text-xs text-[#68706b] dark:text-[#939d97] pt-0.5 truncate">
                       {sp.country} · {sp.continent}
-                      {sp.model3D.available ? ' · 3D model' : ''}
+                      {sp.model3D.available ? ' · Curated 3D' : ''}
                     </p>
                     <p className="text-sm text-[#4c534f] dark:text-[#c2c8c3] leading-relaxed line-clamp-2 pt-1">
                       {sp.description || `Accepted species in genus ${sp.genus}, family ${sp.family} (World Flora Online ${sp.wfoId}).`}

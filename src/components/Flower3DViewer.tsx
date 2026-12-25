@@ -12,7 +12,9 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { FlowerSpecimen } from '../types/flower';
+import type { BotanicalSpecies } from '../types/botanical';
 import { getSpecies3DSpec, HERO_SPECIES_IDS, Species3DSpec } from '../three/flowerSpecs';
+import { resolveDynamicFlower3D } from '../three/dynamicFlowerProfile';
 import { detectSoftwareGl, detectWebGLSupport } from '../utils/webgl';
 import { FlowerImage } from './FlowerImage';
 
@@ -22,6 +24,7 @@ interface Flower3DViewerProps {
   variant: 'hero' | 'detail';
   theme: 'light' | 'dark';
   flower?: FlowerSpecimen;
+  botanicalSpecies?: BotanicalSpecies;
   allFlowers?: FlowerSpecimen[];
   initialSpeciesId?: string;
 }
@@ -45,6 +48,7 @@ export function Flower3DViewer({
   variant,
   theme,
   flower,
+  botanicalSpecies,
   allFlowers = [],
   initialSpeciesId,
 }: Flower3DViewerProps) {
@@ -56,6 +60,7 @@ export function Flower3DViewer({
   );
 
   const [selectedSpeciesId, setSelectedSpeciesId] = useState<string>(() => {
+    if (!isHero && botanicalSpecies) return botanicalSpecies.id;
     if (!isHero && flower) return flower.id;
     return initialSpeciesId && HERO_SPECIES_IDS.includes(initialSpeciesId as (typeof HERO_SPECIES_IDS)[number])
       ? initialSpeciesId
@@ -64,29 +69,77 @@ export function Flower3DViewer({
 
   // Sync detail viewer when user selects a different flower monograph
   useEffect(() => {
-    if (!isHero && flower) {
+    if (!isHero && botanicalSpecies) {
+      setSelectedSpeciesId(botanicalSpecies.id);
+    } else if (!isHero && flower) {
       setSelectedSpeciesId(flower.id);
     }
-  }, [isHero, flower]);
+  }, [isHero, botanicalSpecies, flower]);
 
   const activeSpec: Species3DSpec = useMemo(() => {
-    if (!isHero && flower) {
-      const base = getSpecies3DSpec(flower.id, flower.color);
-      return {
-        ...base,
-        commonName: flower.commonName,
-        scientificName: flower.scientificName,
-        accession: flower.accessionNumber,
-        region: `${flower.country} · ${flower.climate}`,
-      };
+    if (!isHero && botanicalSpecies) {
+      return resolveDynamicFlower3D(botanicalSpecies).spec;
     }
-    return getSpecies3DSpec(selectedSpeciesId);
-  }, [isHero, flower, selectedSpeciesId]);
+    if (!isHero && flower) {
+      return resolveDynamicFlower3D({
+        id: flower.id,
+        scientificName: flower.scientificName,
+        commonName: flower.commonName,
+        wfoId: flower.accessionNumber,
+        family: flower.family,
+        description: flower.description,
+        country: flower.country,
+        climate: flower.climate,
+        color: flower.color,
+      }).spec;
+    }
+    return {
+      ...getSpecies3DSpec(selectedSpeciesId),
+      isApproximation: false,
+      sourceLabel: 'Curated 3D model',
+    };
+  }, [isHero, botanicalSpecies, flower, selectedSpeciesId]);
 
   const fallbackFlower: FlowerSpecimen | undefined = useMemo(() => {
+    if (!isHero && botanicalSpecies) {
+      const mappedRegion: FlowerSpecimen['region'] =
+        botanicalSpecies.continent === 'Asia' ? 'East Asia' : botanicalSpecies.continent;
+      const cue = (activeSpec.dynamicParams?.colorCue || '').toLowerCase();
+      const mappedColor: FlowerSpecimen['color'] =
+        cue === 'blue' || cue === 'sky' ? 'Blue' :
+        cue === 'orange' || cue === 'coral' ? 'Orange' :
+        cue === 'purple' || cue === 'lavender' || cue === 'violet' ? 'Purple' :
+        cue === 'red' || cue === 'crimson' || cue === 'burgundy' ? 'Red' :
+        cue === 'white' || cue === 'cream' ? 'White' :
+        cue === 'yellow' || cue === 'gold' ? 'Yellow' :
+        'Pink';
+      return {
+        id: botanicalSpecies.id,
+        accessionNumber: botanicalSpecies.wfoId,
+        commonName: botanicalSpecies.commonName || botanicalSpecies.scientificName,
+        scientificName: botanicalSpecies.scientificName,
+        family: botanicalSpecies.family,
+        description: botanicalSpecies.description || '',
+        country: botanicalSpecies.country,
+        region: mappedRegion,
+        climate: 'Temperate',
+        color: mappedColor,
+        flowerType: 'Perennial',
+        bloomSeason: 'Seasonal',
+        bloomMonths: [],
+        habitat: '',
+        elevation: '',
+        conservationStatus: 'Least Concern',
+        culturalNote: '',
+        imageUrl: botanicalSpecies.photo?.url,
+        plateAccentHex: activeSpec.petalTip,
+        latitude: botanicalSpecies.latitude ?? 0,
+        longitude: botanicalSpecies.longitude ?? 0,
+      };
+    }
     if (!isHero && flower) return flower;
     return allFlowers.find((f) => f.id === activeSpec.id) || allFlowers[0];
-  }, [isHero, flower, allFlowers, activeSpec.id]);
+  }, [isHero, botanicalSpecies, flower, allFlowers, activeSpec.id, activeSpec.dynamicParams?.colorCue, activeSpec.petalTip]);
 
   const [bloom, setBloom] = useState<number>(activeSpec.defaultBloom);
   const [autoRotate, setAutoRotate] = useState<boolean>(true);
@@ -129,25 +182,37 @@ export function Flower3DViewer({
   return (
     <div
       className={`relative w-full overflow-hidden border border-[#e4dfd6] dark:border-[#28302b] flex flex-col ${
-        isHero
-          ? 'min-h-[400px] sm:min-h-[470px] lg:min-h-[530px] h-full'
-          : 'aspect-[4/3] min-h-[340px] sm:min-h-[420px]'
+        isHero ? 'min-h-[400px] sm:min-h-[470px] lg:min-h-[530px] h-full' : ''
       } ${theme === 'dark' ? 'bg-[#141a17]' : 'bg-[#f2eee7]'}`}
       data-testid="flower-3d-viewport"
       data-model={activeSpec.id}
       data-bloom={bloom.toFixed(2)}
       data-mode={showFallback ? 'fallback' : 'webgl'}
+      data-source={activeSpec.isApproximation ? 'approximation' : 'dedicated'}
+      data-archetype={activeSpec.dynamicParams?.archetype || activeSpec.kind}
     >
       {/* Top plate header bar — keeps the WebGL canvas 100% unobstructed */}
       <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-[#faf8f4] dark:bg-[#0f1311] border-b border-[#e4dfd6] dark:border-[#28302b]">
         <div className="min-w-0 flex-1">
-          <div className="flex items-baseline gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 flex-wrap">
             <span className="font-serif text-sm sm:text-[15px] font-medium text-[#1a1d1b] dark:text-[#f1efe9] truncate">
               {activeSpec.commonName}
             </span>
             <span className="font-mono text-[10px] text-[#68706b] dark:text-[#939d97] tabular-nums shrink-0">
               {activeSpec.accession}
             </span>
+            {!isHero && (
+              <span
+                title={activeSpec.approximationBasis || activeSpec.sourceLabel}
+                className={`text-[10px] font-mono px-1.5 py-0.5 border shrink-0 ${
+                  activeSpec.isApproximation
+                    ? 'border-[#d6cec0] dark:border-[#39423c] text-[#5c5548] dark:text-[#c7c0b2] bg-[#f4f0e8] dark:bg-[#19201c]'
+                    : 'border-[#b9d4c7] dark:border-[#355a4a] text-[#1f4e3d] dark:text-[#79b89f] bg-[#edf5f1] dark:bg-[#15241d]'
+                }`}
+              >
+                {activeSpec.isApproximation ? 'Approximation' : 'Curated 3D'}
+              </span>
+            )}
           </div>
           <p className="text-[11px] italic text-[#4c534f] dark:text-[#c2c8c3] truncate">
             {activeSpec.scientificName} · {activeSpec.region}
@@ -192,7 +257,11 @@ export function Flower3DViewer({
       </div>
 
       {/* WebGL Canvas or Static Fallback */}
-      <div className="relative flex-1 min-h-[260px] w-full">
+      <div
+        className={`relative w-full ${
+          isHero ? 'flex-1 min-h-[260px]' : 'h-[300px] sm:h-[340px] shrink-0'
+        }`}
+      >
         {webglState === 'checking' ? (
           <ViewerLoader theme={theme} />
         ) : showFallback ? (
@@ -324,9 +393,16 @@ export function Flower3DViewer({
             </div>
           </div>
 
-          <p className="text-[10px] font-mono text-[#68706b] dark:text-[#939d97] hidden sm:block">
-            Drag to rotate 360° · Scroll or pinch to zoom · Use +/− for precision inspection
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#68706b] dark:text-[#939d97]">
+            <span className="hidden sm:inline">
+              Drag 360° · Scroll/pinch to zoom
+            </span>
+            {activeSpec.isApproximation && activeSpec.approximationBasis && (
+              <span className="text-[#5c5548] dark:text-[#c7c0b2]">
+                {activeSpec.approximationBasis}
+              </span>
+            )}
+          </div>
         </div>
       )}
     </div>

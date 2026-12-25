@@ -10,10 +10,10 @@ import {
   Menu,
   RefreshCw,
   Settings,
-  Shield,
   Users,
   X,
 } from 'lucide-react';
+import { FlowerLogo } from './FlowerLogo';
 import type {
   AuditLogRecord,
   FlowerSubmission,
@@ -194,7 +194,7 @@ export function AdminDashboardView({
   if (!user || !isAdmin) {
     return (
       <div className="max-w-lg mx-auto px-6 py-24 text-center space-y-4">
-        <Shield className="w-8 h-8 mx-auto text-[#1f4e3d] dark:text-[#79b89f]" />
+        <FlowerLogo size={36} className="mx-auto" />
         <h1 className="font-serif text-3xl font-medium text-[#1a1d1b] dark:text-[#f1efe9]">
           Administrator access required
         </h1>
@@ -231,11 +231,16 @@ export function AdminDashboardView({
   const sidebarContent = (
     <div className="flex flex-col h-full">
       <div className="px-5 py-5 border-b border-[#e4dfd6] dark:border-[#28302b]">
-        <div className="flex items-center gap-2 text-[#1f4e3d] dark:text-[#79b89f]">
-          <Shield className="w-4 h-4 shrink-0" />
-          <span className="text-xs font-medium tracking-[0.14em] uppercase">Admin Console</span>
+        <div className="flex items-center gap-2 text-[#1a1d1b] dark:text-[#f1efe9]">
+          <FlowerLogo size={20} />
+          <span className="font-serif text-base font-semibold tracking-tight leading-none">
+            Floraverse
+          </span>
         </div>
-        <p className="text-xs text-[#68706b] dark:text-[#939d97] mt-1 truncate" title={user.email || ''}>
+        <p className="text-[11px] font-medium tracking-[0.14em] uppercase text-[#1f4e3d] dark:text-[#79b89f] mt-1.5">
+          Admin Console
+        </p>
+        <p className="text-xs text-[#68706b] dark:text-[#939d97] mt-0.5 truncate" title={user.email || ''}>
           {user.email}
         </p>
       </div>
